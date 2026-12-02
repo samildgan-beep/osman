@@ -894,8 +894,23 @@ func _flight(start: Vector3, dz: float, rail_x: float, k: int) -> void:
 	var side_off := Vector3(signf(-rail_x) * 0.04, 0, 0)
 	var rail_start := Vector3(rail_x, start.y, start.z) + side_off
 	var rail_mid := rail_start + dir * (Lf * 0.5) + Vector3.UP * (Hh * 0.5)
-	var rail_th := (RAIL_H + 0.03) * cos(a)
-	_shape_box(Transform3D(bas, rail_mid + nrm * (rail_th * 0.5)), Vector3(0.06, rail_th, ell))
+	# Uçları dikey paralelkenar prizma: görünen trabzanla birebir (eğik kutu, alt ucunda
+	# trabzan hizasında hole ~0.45 m taşan görünmez bir çıkıntı bırakıyordu).
+	var top_h := RAIL_H + 0.03
+	var a0 := rail_start
+	var a1 := rail_start + dir * Lf + Vector3.UP * Hh
+	var pts := PackedVector3Array()
+	for xo: float in [-0.03, 0.03]:
+		var o := Vector3(xo, 0, 0)
+		pts.append(a0 + o)
+		pts.append(a1 + o)
+		pts.append(a0 + o + Vector3.UP * top_h)
+		pts.append(a1 + o + Vector3.UP * top_h)
+	var cps := ConvexPolygonShape3D.new()
+	cps.points = pts
+	var rcs := CollisionShape3D.new()
+	rcs.shape = cps
+	body.add_child(rcs)
 	var g := {"start": start, "dir": dir, "dz": dz, "ell": ell, "a": a, "nrm": nrm, "bas": bas,
 		"slope": Hh / Lf, "rail_start": rail_start, "rail_mid": rail_mid}
 	if turk:

@@ -134,6 +134,19 @@ func _surface_visible(space: PhysicsDirectSpaceState3D, cs: CollisionShape3D) ->
 	elif cs.shape is CylinderShape3D:
 		var c := cs.shape as CylinderShape3D
 		he = Vector3(c.radius, c.height * 0.5, c.radius)
+	elif cs.shape is ConvexPolygonShape3D:
+		# Dışbükey şekil (merdiven korkuluğu): her köşesinin çevresinde görünür yüzey olmalı
+		for v in (cs.shape as ConvexPolygonShape3D).points:
+			var wp: Vector3 = cs.global_transform * v
+			var pq := PhysicsShapeQueryParameters3D.new()
+			var sp := SphereShape3D.new()
+			sp.radius = 0.15
+			pq.shape = sp
+			pq.transform = Transform3D(Basis(), wp)
+			pq.collision_mask = VIS
+			if space.intersect_shape(pq, 1).is_empty():
+				return false
+		return true
 	else:
 		return true
 	var xf := cs.global_transform

@@ -213,25 +213,63 @@ func _ground_lift() -> float:
 	var local: Vector3 = h.local
 	var ext := DamageModel.rotated_half_extents(h.basis, item.half)
 	var pb := player.global_basis.orthonormalized()
-	var center: Vector3 = player.global_position + pb * Vector3(local.x, 0.0, local.z)
 	var feet: float = player.global_position.y
-	var bottom: float = feet + local.y - ext.y
+	# Yükseltmesiz hedef dönüşüm: eşyanın her noktadaki gerçek alt yüzeyi buradan hesaplanır
+	# (eğik tutulan eşyanın yüksekteki ucu gereksiz yere tavana itilmesin).
+	var xf := Transform3D(pb * h.basis, player.global_position + pb * local)
+	var center: Vector3 = xf.origin
 	var space := player.get_world_3d().direct_space_state
 	var along := pb.z
 	var across := pb.x
-	var ground := -INF
+	var need := 0.0
+	var any_step := false
 	# Eşyanın boyunca ve iki ucunun 35 cm ötesinde (bir sonraki basamağın rıhtına takılmasın)
 	for k: float in [-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, -1.5]:
 		for s: float in [-0.8, 0.0, 0.8]:
 			var reach := k * ext.z if absf(k) <= 1.0 else signf(k) * (ext.z + 0.35)
 			var p := center + along * reach + across * (s * ext.x)
-			var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, bottom + 0.6, p.z), Vector3(p.x, feet - 0.3, p.z), Config.LAYER_STEPS | Config.LAYER_WORLD, [item.get_rid(), player.get_rid()])
+			var pu := center + along * (clampf(k, -1.0, 1.0) * ext.z * 0.97) + across * (s * ext.x * 0.97)
+			var under := _underside(xf, Vector3(pu.x, feet - 5.0, pu.z))
+			if is_nan(under):
+				continue
+			# Işın basamakların üstünden başlar (eşya alçaktayken bir sonraki basamağın içinden
+			# başlarsa onu göremez); tavan ve lambaların altında kalır.
+			var top := maxf(under + 0.6, feet + 1.9)
+			var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, top, p.z), Vector3(p.x, feet - 0.3, p.z), Config.LAYER_STEPS | Config.LAYER_WORLD, [item.get_rid(), player.get_rid()])
 			var hit := space.intersect_ray(q)
-			if not hit.is_empty():
-				ground = maxf(ground, float(hit.position.y))
-	if ground < feet + 0.05:
+			if hit.is_empty():
+				continue
+			var gy := float(hit.position.y)
+			if gy < feet + 0.05:
+				continue
+			any_step = true
+			need = maxf(need, gy + 0.1 - under)
+	if not any_step:
 		return 0.0
-	return clampf(ground + 0.1 - bottom, 0.0, 0.9)
+	return clampf(need, 0.0, 0.9)
+
+
+## Dikey çizginin (aşağıdan yukarı) dönmüş kutuya giriş yüksekliği: o noktadaki alt yüzey.
+## Çizgi kutuyu kesmiyorsa NAN.
+func _underside(xf: Transform3D, from: Vector3) -> float:
+	var inv := xf.affine_inverse()
+	var o: Vector3 = inv * from
+	var d: Vector3 = (inv.basis * Vector3.UP).normalized()
+	var tmin := -INF
+	var tmax := INF
+	for i in 3:
+		var hi: float = item.half[i]
+		if absf(d[i]) < 0.000001:
+			if absf(o[i]) > hi:
+				return NAN
+			continue
+		var t1 := (-hi - o[i]) / d[i]
+		var t2 := (hi - o[i]) / d[i]
+		tmin = maxf(tmin, minf(t1, t2))
+		tmax = minf(tmax, maxf(t1, t2))
+	if tmin > tmax:
+		return NAN
+	return from.y + tmin
 
 
 ## Eşyayı hedefe doğru hareket ettirir. Sonuç: {"lag", "rot_blocked"}

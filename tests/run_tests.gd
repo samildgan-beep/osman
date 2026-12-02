@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _test_first_person()
 	await _test_leverage()
 	await _test_stair_entry()
+	await _test_entrance_pass()
 	await _test_factory_gate()
 	await _test_factory_maze()
 	for fid in [16, 17, 18, 19, 20]:
@@ -339,6 +340,50 @@ func _test_free_look() -> void:
 	await get_tree().process_frame
 
 
+## Giriş kapısı: her apartman bölümünde eşyayla sokaktan hole dümdüz girilir (kapı kanatları
+## cepheye yaslı, önünü daraltmaz), eşya hasar almaz.
+func _test_entrance_pass() -> void:
+	section("Giriş kapısından geçiş")
+	for id in range(1, 16):
+		var game := Game.new()
+		game.setup(id)
+		add_child(game)
+		for i in 10:
+			await get_tree().physics_frame
+		await _grab_item(game)
+		var p := game.player
+		var it := game.item
+		var hb := Basis(Vector3.UP, PI * 0.5) if it.half.x > it.half.z + 0.01 else Basis()
+		if it.half.y * 2.0 > 1.2 and not it.is_back_carry():
+			hb = Basis(Vector3.RIGHT, -PI * 0.5)
+		p.carry.hold_basis = hb
+		# Kapının tam önünden, eşya sokakta kalacak kadar geriden başla
+		var back := 1.6 + (0.0 if it.is_back_carry() else maxf(it.half.x, maxf(it.half.y, it.half.z)) * 2.0)
+		p.teleport(Vector3(0, 0.05, -back), PI)
+		it.global_transform = p.carry.target_transform()
+		it.grace = 1.0
+		for i in 5:
+			await get_tree().physics_frame
+		var dur0: float = it.durability
+		var inside := func() -> bool:
+			# Önde taşınan eşya kapıdan tamamen geçti mi / sırttaki eşyayla oyuncu holde mi
+			if it.is_back_carry():
+				return p.global_position.z > 0.5
+			# Eşyanın ortası kapı çizgisini geçti (uzun eşya holde merdiven şeridine döner)
+			return it.global_position.z > 0.15
+		for frame in 900:
+			p.stamina = Config.STAMINA_MAX
+			game.input.move = Vector2(0, 0.8)
+			await get_tree().physics_frame
+			if inside.call():
+				break
+		game.input.move = Vector2.ZERO
+		check(inside.call() and p.is_holding(), "bölüm %d (%s): eşya kapıdan hole girdi (z=%.2f)" % [id, it.data.name, it.global_position.z])
+		check(it.durability > dur0 - 1.0, "bölüm %d: kapıdan geçerken hasar yok (%.1f)" % [id, it.durability])
+		game.queue_free()
+		await get_tree().process_frame
+
+
 ## Merdiven başı: oyuncu henüz düz zemindeyken eşyanın alt kenarı basamaklara takılmamalı
 ## (eşya önceden yükselir). Her apartman bölümünde kendi eşyasıyla ara sahanlığa kadar çıkılır.
 func _test_stair_entry() -> void:
@@ -360,7 +405,8 @@ func _test_stair_entry() -> void:
 		p.carry.hold_basis = hb
 		var wps: Array = game.info.waypoints.duplicate()
 		# Holün içinde, merdiven şeridinin hizasından başla (uzun eşya çapraz girmesin)
-		wps[0] = Vector3(wps[1].x, 0.0, minf(wps[1].z - 1.2, 0.6))
+		# Sırttaki eşya arkada durur: holün içinde kalması için başlangıç biraz daha içeride
+		wps[0] = Vector3(wps[1].x, 0.0, wps[1].z - 0.5 if it.is_back_carry() else minf(wps[1].z - 1.2, 0.6))
 		p.teleport(Vector3(wps[0]) + Vector3(0, 0.05, 0), PI)   # +Z: merdivene bakar
 		it.global_transform = p.carry.target_transform()
 		it.grace = 1.0
