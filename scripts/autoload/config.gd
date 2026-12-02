@@ -39,6 +39,10 @@ const PLAYER_RADIUS := 0.3
 const PLAYER_HEIGHT := 1.75
 
 # --- Dayanıklılık ---
+# Bölüm kilitleri: false iken tüm bölümler baştan açık (şimdilik kapalı).
+# true yapılırsa bir bölüm, öncekinden en az bir yıldız alınınca açılır.
+const LEVEL_LOCKS_ENABLED := false
+
 const STAMINA_MAX := 100.0
 const STAMINA_FREE_WEIGHT := 10.0      # bu kilonun altı yorulmaz
 const STAMINA_DRAIN_PER_KG := 0.055    # kg başına saniyede tüketim (yürürken)

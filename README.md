@@ -96,6 +96,9 @@ Masaüstünde fare ile dokunmatik taklit edilir (sol tık = parmak). Klavye kıs
 - **Puanlama:** süre + sağlamlığa göre 1–3 yıldız, **Kusursuz Taşıyıcı** rozeti, en iyi süre kaydı
 - **Kıyafetler:** yıldız topladıkça açılan 6 karakter kıyafeti
 - **Ayarlar:** ses/müzik, hassasiyet, grafik kalitesi (pil dostu mod), titreşim, ters eksen, **solak modu**
+- **Bölüm kilitleri şimdilik kapalı:** 20 bölümün hepsi baştan seçilebilir. Açmak için
+  `scripts/autoload/config.gd` içinde `LEVEL_LOCKS_ENABLED = true` (o zaman bir bölüm, öncekinden en az
+  bir yıldız alınınca açılır).
 - **Takıldım (kurtar):** hiçbir durumda kilitli kalmazsın; son noktaya döner, eşya eline verilir
 
 ## Proje yapısı

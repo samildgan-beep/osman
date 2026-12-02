@@ -84,9 +84,15 @@ func total_stars() -> int:
 
 
 func is_level_unlocked(level_id: int) -> bool:
+	if not Config.LEVEL_LOCKS_ENABLED:
+		return true
+	return is_unlocked_by_progress(level_id)
+
+
+## Kilit kuralı (kilitler açıkken): bir önceki bölüm tamamlandıysa açıktır.
+func is_unlocked_by_progress(level_id: int) -> bool:
 	if level_id <= 1:
 		return true
-	# Bir önceki bölüm tamamlandıysa açıktır.
 	return get_level_record(level_id - 1).get("stars", 0) > 0
 
 

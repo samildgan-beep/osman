@@ -1,6 +1,6 @@
 class_name LevelSelect
 extends Overlay
-## Bölüm seçimi: 15 bölüm kartı, yıldızlar, kilit durumu ve en iyi süre.
+## Bölüm seçimi: bölüm kartları (20), yıldızlar, kilit durumu ve en iyi süre.
 
 signal level_chosen(level_id: int)
 signal back

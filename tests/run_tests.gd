@@ -184,7 +184,21 @@ func _test_save_sanitize() -> void:
 	check(GameState.record_result(1, 2, 120.0, 70.0, false), "daha çok yıldız iyileştirmedir")
 	check(GameState.get_stars(1) == 2 and near(float(GameState.get_level_record(1).best_time), 100.0), "en iyi süre korunur")
 	check(not GameState.record_result(1, 1, 150.0, 10.0, false), "kötü sonuç rekor değil")
-	check(GameState.is_level_unlocked(2) and not GameState.is_level_unlocked(3), "kilit açma")
+	check(GameState.is_unlocked_by_progress(2) and not GameState.is_unlocked_by_progress(3), "kilit kuralı (kilitler açıkken)")
+	# Kilitler şimdilik kapalı: yeni kayıtla bile tüm bölümler oynanabilir
+	GameState.from_dict({"version": 1})
+	var all_open := true
+	for lid in range(1, LevelDB.count() + 1):
+		all_open = all_open and GameState.is_level_unlocked(lid)
+	check(Config.LEVEL_LOCKS_ENABLED or all_open, "bölüm kilitleri kapalı: tüm bölümler açık")
+	var ls := LevelSelect.new()
+	add_child(ls)
+	var locked_cards := 0
+	for btn in ls.find_children("*", "Button", true, false):
+		if (btn as Button).disabled:
+			locked_cards += 1
+	check(Config.LEVEL_LOCKS_ENABLED or locked_cards == 0, "bölüm seçiminde kilitli kart yok (%d)" % locked_cards)
+	ls.queue_free()
 
 
 func _test_save_files() -> void:
