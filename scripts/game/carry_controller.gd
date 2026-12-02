@@ -11,7 +11,9 @@ var slope_comp := 0.0
 var last_lag := 0.0
 var rotated_total_deg := 0.0
 var lift_used := false
-var _pending_rot := Vector3.ZERO   # dev eşyada henüz uygulanmamış çevirme (yaw, pitch, roll derece)
+var _pending_rot := Vector3.ZERO   # henüz uygulanmamış çevirme (yaw, pitch, roll derece): 90° adımlar, dev eşya
+var _since_free_rot := 99.0        # serbest döndürme bırakılalı geçen süre (hizalama yardımı)
+var _step_targets: Array[Basis] = []  # yön tuşu dokunuşlarının hedef duruşları (sırayla, hep tam hizalı)
 const GIANT_HALF_DIAG := 1.5
 var fine_mult := 1.0     # Player ayarlar: evin içinde eşya çevirme daha hassas
 
@@ -36,6 +38,7 @@ func grab(it: CarryItem) -> void:
 	slope_comp = 0.0
 	last_lag = 0.0
 	_pending_rot = Vector3.ZERO
+	_step_targets.clear()
 	it.pick_up()
 
 
@@ -43,6 +46,7 @@ func release(gentle: bool, velocity: Vector3 = Vector3.ZERO) -> void:
 	if item == null or not is_instance_valid(item):
 		return
 	_pending_rot = Vector3.ZERO
+	_step_targets.clear()
 	if gentle:
 		item.put_down()
 	else:
@@ -55,9 +59,11 @@ func release(gentle: bool, velocity: Vector3 = Vector3.ZERO) -> void:
 func _snap_basis(b: Basis) -> Basis:
 	var axes := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 	var x := _closest_axis(b.x, axes)
-	var y := _closest_axis(b.y, axes)
-	if absf(x.dot(y)) > 0.5:
-		return Basis()
+	var perp := []
+	for a: Vector3 in axes:
+		if absf(a.dot(x)) < 0.5:
+			perp.append(a)
+	var y := _closest_axis(b.y, perp)
 	return Basis(x, y, x.cross(y))
 
 
@@ -78,6 +84,7 @@ func save_state() -> Dictionary:
 
 func restore_rotation(st: Dictionary) -> void:
 	_pending_rot = Vector3.ZERO   # takılan dönüş birikmesin (oyuncunun dönüşünü kilitlemesin)
+	_step_targets.clear()
 	hold_basis = st.basis
 
 
@@ -88,15 +95,19 @@ func restore_lift(st: Dictionary) -> void:
 ## Girdiden döndürme ve kaldırma uygular.
 func apply_input(input: InputState, delta: float) -> void:
 	var px := input.take_rotate_px()
+	var steps := input.take_rot_steps()   # eşya yokken basılan adımlar birikmesin
 	if not is_holding():
 		return
 	if input.consume("reset_rotation"):
 		hold_basis = Basis()
 		_pending_rot = Vector3.ZERO
+		_step_targets.clear()
 		AudioManager.play("click", -6.0)
 	var sens := float(GameState.get_setting("sensitivity"))
 	var mult := (Config.PRECISE_MULT if input.precise else 1.0) * fine_mult
 	var deg := px * Config.ROTATE_DEG_PER_PIXEL * sens * mult
+	if bool(GameState.get_setting("invert_pitch")):
+		deg.y = -deg.y                   # ters çevirme yalnızca kaydırmaya uygulanır (oklar anlamlıdır)
 	var yaw := 0.0
 	var pitch := 0.0
 	var roll := 0.0
@@ -107,22 +118,36 @@ func apply_input(input: InputState, delta: float) -> void:
 		yaw = deg.x
 		pitch = deg.y
 	var k := Config.KEY_ROTATE_DEG_PER_SEC * delta * mult
-	yaw += input.key_rotate.x * k
-	pitch += input.key_rotate.y * k
-	roll += input.key_rotate.z * k
-	if bool(GameState.get_setting("invert_pitch")):
-		pitch = -pitch
+	var keys := (input.key_rotate + input.pad_rotate).clamp(-Vector3.ONE, Vector3.ONE)
+	yaw += keys.x * k
+	pitch += keys.y * k
+	roll += keys.z * k
+	var continuous := absf(yaw) + absf(pitch) + absf(roll) > 0.0001
+	_since_free_rot = 0.0 if continuous else _since_free_rot + delta
+	if continuous:
+		_step_targets.clear()            # serbest döndürme başladı: oyuncu devraldı
 	# Dev eşya yavaş döner: ucunun hızı ITEM_MAX_TIP_SPEED'i geçmez (yoksa eşya geride kalıp düşer).
 	# Kaydırmanın fazlası atılmaz, sonraki karelerde tamamlanır. Normal eşyalar etkilenmez.
 	if is_giant():
 		_pending_rot += Vector3(yaw, pitch, roll)
-		var lim := max_rotation_deg(delta)
+		yaw = 0.0
+		pitch = 0.0
+		roll = 0.0
+	# Yön tuşlarına dokunma: bir sonraki tam hizalı duruşa (≈90°) yumuşakça döner.
+	# Eğik tutulan eşya da temiz bir açıya oturur; art arda dokunuşlar sıraya girer.
+	if steps != Vector3.ZERO:
+		_queue_step(steps)
+	if _pending_rot != Vector3.ZERO:
+		var lim := max_rotation_deg(delta) if is_giant() else Config.ROTATE_STEP_SPEED * delta * (0.45 if input.precise else 1.0)
 		var total := absf(_pending_rot.x) + absf(_pending_rot.y) + absf(_pending_rot.z)
 		var f := minf(1.0, lim / maxf(total, 0.0001))
-		yaw = _pending_rot.x * f
-		pitch = _pending_rot.y * f
-		roll = _pending_rot.z * f
-		_pending_rot -= Vector3(yaw, pitch, roll)
+		var d := _pending_rot * f
+		yaw += d.x
+		pitch += d.y
+		roll += d.z
+		_pending_rot -= d
+		if _pending_rot.length() < 0.01:
+			_pending_rot = Vector3.ZERO
 	var before := hold_basis
 	if yaw != 0.0:
 		hold_basis = Basis(Vector3.UP, deg_to_rad(-yaw)) * hold_basis
@@ -131,12 +156,63 @@ func apply_input(input: InputState, delta: float) -> void:
 	if roll != 0.0:
 		hold_basis = Basis(Vector3.FORWARD, deg_to_rad(roll)) * hold_basis
 	hold_basis = hold_basis.orthonormalized()
+	_advance_step(delta, input.precise)
+	# Hizalama yardımı: serbest döndürme bırakılınca 90°'lik bir duruşa birkaç derece yakınsa
+	# tam hizaya oturur (kapıdan, merdivenden düz geçirmek kolaylaşır)
+	if _pending_rot == Vector3.ZERO and _step_targets.is_empty() and _since_free_rot > 0.25 and _since_free_rot < 2.0 and not item.is_back_carry():
+		var target := _snap_basis(hold_basis)
+		var qa := hold_basis.get_rotation_quaternion()
+		var qb := target.get_rotation_quaternion()
+		var ang := qa.angle_to(qb)
+		if ang > 0.002 and ang < deg_to_rad(Config.SNAP_ASSIST_DEG):
+			hold_basis = Basis(qa.slerp(qb, minf(1.0, deg_to_rad(60.0) * delta / ang))).orthonormalized()
 	if item.is_back_carry() and hold_basis.y.angle_to(Vector3.UP) > deg_to_rad(Config.BACK_ROT_LIMIT_DEG):
 		hold_basis = before
+		_step_targets.clear()
 	rotated_total_deg += absf(yaw) + absf(pitch) + absf(roll)
 	if input.lift != 0.0:
 		lift_used = true
 		lift = clampf(lift + input.lift * Config.LIFT_SPEED * (0.4 if input.precise else 1.0) * delta, Config.LIFT_MIN, Config.LIFT_MAX)
+
+
+## Yön tuşu adımını sıraya koy: (yaw, pitch, roll) derece, oyuncuya göre.
+func _queue_step(steps: Vector3) -> void:
+	var base: Basis = _step_targets.back() if not _step_targets.is_empty() else hold_basis
+	var r := Basis(Vector3.FORWARD, deg_to_rad(steps.z)) * Basis(Vector3.RIGHT, deg_to_rad(steps.y)) \
+		* Basis(Vector3.UP, deg_to_rad(-steps.x))
+	var tgt := _snap_basis(r * base)
+	if item.is_back_carry() and tgt.y.angle_to(Vector3.UP) > deg_to_rad(Config.BACK_ROT_LIMIT_DEG):
+		AudioManager.play("warn", -14.0, 1.2)   # sırttayken devrilemez
+		return
+	if _step_targets.size() >= 3:
+		return                           # çok fazla birikmesin
+	_step_targets.append(tgt)
+	_since_free_rot = 99.0               # adım sonrası hizalama yardımı gerekmez
+
+
+## Sıradaki hedef duruşa doğru sabit hızla (sonda yavaşlayarak) dön.
+func _advance_step(delta: float, precise: bool) -> void:
+	if _step_targets.is_empty():
+		return
+	var tgt: Basis = _step_targets[0]
+	var q := (tgt * hold_basis.inverse()).orthonormalized().get_rotation_quaternion()
+	if q.w < 0.0:
+		q = -q
+	var ang := q.get_angle()
+	var lim := deg_to_rad(max_rotation_deg(delta) if is_giant() else Config.ROTATE_STEP_SPEED * delta * (0.45 if precise else 1.0))
+	lim *= clampf(ang / deg_to_rad(25.0), 0.35, 1.0)          # sona doğru yumuşak yavaşlama
+	if ang <= lim or ang < 0.002:
+		hold_basis = tgt
+		_step_targets.pop_front()
+		rotated_total_deg += rad_to_deg(ang)
+		return
+	hold_basis = (Basis(q.get_axis().normalized(), lim) * hold_basis).orthonormalized()
+	rotated_total_deg += rad_to_deg(lim)
+
+
+## Yön tuşu adımı sürüyor mu (testler ve arayüz için).
+func is_stepping() -> bool:
+	return not _step_targets.is_empty()
 
 
 ## Dev eşya mı (fabrika bölümleri): çevirme hızı sınırlanır.

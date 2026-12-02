@@ -69,7 +69,7 @@ Her maddeyi işaretle; sorun olursa bölüm numarasını ve ne olduğunu not al.
 - [ ] Düşük kalitede oyun daha akıcı; pil daha az ısınıyor
 - [ ] Kedi merdivende gidip geliyor; önünü kapatınca miyavlıyor ve birkaç saniye sonra kenara atlıyor
 - [ ] Açık kapıya eşyasız yaklaşınca CLOSE çıkıyor ve kapı kapanıyor
-- [ ] 18 bölümün hepsi baştan sona bitirilebiliyor
+- [ ] 20 bölümün hepsi baştan sona bitirilebiliyor
 
 ## Yeni: görsellik, ev sahibi, yerleştirme
 - [ ] Sokak renkli: tuğla cephe, çiçekli pencereler, balkonlar, tenteler, arabalar, bulutlar
@@ -94,3 +94,17 @@ Her maddeyi işaretle; sorun olursa bölüm numarasını ve ne olduğunu not al.
 - [ ] Güç bitince buzdolabı/çamaşır makinesi/gardırobun altında eziliyor ("Crushed under the ...!"), ev sahibi "Oh no! Are you okay?!" diyor
 - [ ] TV ve koliyle güç bitince sadece eşya düşüyor (ezilme yok)
 - [ ] Müzik neşeli ve döngü sınırında tıklama yok; adım, çarpma, çatırtı ve cam kırılma sesleri duyuluyor
+
+## Yeni: eşyayı çevirme yön tuşları
+- [ ] Eşya elde iken sağ alt tarafta 3×3 yön tuşu takımı çıkıyor; eşya yokken gizli
+- [ ] TURN ◄ ► (yatay halka): bir kez dokununca eşya yumuşakça tam 90° sağa/sola dönüyor
+- [ ] TILT ▲ ▼ (dikey halka): üst yüz öne / arkaya 90° yatıyor
+- [ ] ROLL (üst köşeler, daire): eşya sağa / sola 90° deviriliyor
+- [ ] Eğik tutulan eşyada dokununca bir sonraki düz duruşa oturuyor; iki hızlı dokunuş 180° çeviriyor
+- [ ] Tuşa basılı tutunca eşya akıcı, sürekli dönüyor; FINE ile çok yavaş
+- [ ] Serbest çevirme düz duruşa çok yakın (6° içinde) bırakılınca kendiliğinden hizalanıyor; daha büyük açılar korunuyor
+- [ ] Ortadaki küçük 3B kutu eşyanın duruşunu gösteriyor (turuncu ok = ÖN yüz); dokununca açı sıfırlanıyor
+- [ ] Sağ tarafta tek parmak kaydırma hâlâ çalışıyor; "ROLL swipe" kaydırmayı devirme eksenine geçiriyor
+- [ ] Solak modunda takım sola geçiyor, sağ/sol okların anlamı değişmiyor
+- [ ] Klavye: Z / X eşyayı 90° sola / sağa çeviriyor
+- [ ] Dev eşyalarda (16–20) tuşlar çalışıyor ama dönüş yavaş (eşyanın ucu çok hızlı savrulmuyor)

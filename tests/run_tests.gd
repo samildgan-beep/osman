@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _test_home_speed()
 	await _test_first_person()
 	await _test_leverage()
+	await _test_rotation_pad()
 	await _test_cat_squash()
 	await _test_gait()
 	await _test_women()
@@ -839,6 +840,186 @@ func _test_leverage() -> void:
 		check(g2.player.is_holding() and g2.player.carry.leverage() < 1.1, "%s: çarpan ~1 (%.2f)" % [spec[1], g2.player.carry.leverage()])
 		g2.queue_free()
 		await get_tree().process_frame
+
+
+func _basis_angle_deg(a: Basis, b: Basis) -> float:
+	return rad_to_deg(a.get_rotation_quaternion().angle_to(b.get_rotation_quaternion()))
+
+
+func _tap_pad(game: Game, id: String) -> void:
+	_rot_before = game.player.carry.rotated_total_deg
+	var b: TouchButton = game.touch.buttons[id]
+	b.touch_down(0)
+	for i in 3:
+		await get_tree().physics_frame
+	b.touch_up()
+	# Dokunuş bir sonraki karede adıma dönüşür: adım başlayana kadar bekle
+	for i in 10:
+		await get_tree().physics_frame
+		if game.player.carry.is_stepping() or game.player.carry.rotated_total_deg != _rot_before:
+			break
+
+
+var _rot_before := 0.0
+
+
+func _wait_step(game: Game, max_frames: int = 120) -> void:
+	for i in max_frames:
+		await get_tree().physics_frame
+		if not game.player.carry.is_stepping():
+			break
+	for i in 2:
+		await get_tree().physics_frame
+
+
+## Yön tuşu takımı: dokun = temiz 90° adım (yumuşak), basılı tut = akıcı dönüş, hizalama yardımı.
+func _test_rotation_pad() -> void:
+	section("Yön tuşları (eşyayı çevirme)")
+	var game := Game.new()
+	game.setup(1)
+	add_child(game)
+	for i in 20:
+		await get_tree().physics_frame
+	var t := game.touch
+	for id: String in TouchControls.ROT_KEYS:
+		check(not t.buttons[id].visible, "%s eşya yokken gizli" % id)
+	game.input.step_rotation(0, 1.0)    # eşya yokken basılan adım (Z/X) birikmemeli
+	for i in 3:
+		await get_tree().physics_frame
+	await _grab_item(game)
+	var p := game.player
+	var c := p.carry
+	check(p.is_holding(), "koli elde")
+	check(not c.is_stepping() and game.input.rot_steps == Vector3.ZERO, "eşya yokken basılan adım sonradan uygulanmaz")
+	for id: String in TouchControls.ROT_KEYS:
+		check(t.buttons[id].visible and t.buttons[id].enabled, "%s eşya elde iken görünür ve açık" % id)
+	check(t.buttons.reset.visible and t.buttons.reset.icon == "gizmo", "ortada duruş göstergesi (DÜZELT)")
+	# Yerleşim: sol ok solda, üst ok üstte; sol el düzeninde de anlamları korunur
+	for lh: bool in [false, true]:
+		GameState.set_setting("left_handed", lh)
+		for i in 3:
+			await get_tree().process_frame
+		t._layout()
+		var bl: Vector2 = t.buttons.rot_turn_l.position
+		var br: Vector2 = t.buttons.rot_turn_r.position
+		var bf: Vector2 = t.buttons.rot_tilt_f.position
+		var bb: Vector2 = t.buttons.rot_tilt_b.position
+		var pc: Vector2 = t.buttons.reset.position + t.buttons.reset.size * 0.5
+		check(bl.x < br.x and bf.y < bb.y, "oklar doğru yerde (sol el: %s)" % lh)
+		check((pc.x > t.size.x * 0.5) != lh, "takım başparmak tarafında (sol el: %s)" % lh)
+		var overlap := false
+		var ids: Array = t.buttons.keys()
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				var a: TouchButton = t.buttons[ids[i]]
+				var b: TouchButton = t.buttons[ids[j]]
+				var ca := a.position + a.size * 0.5
+				var cb := b.position + b.size * 0.5
+				if ca.distance_to(cb) < a.radius + b.radius + 2.0:
+					overlap = true
+					printerr("    üst üste: %s / %s" % [ids[i], ids[j]])
+		check(not overlap, "düğmeler üst üste binmiyor (sol el: %s)" % lh)
+	GameState.set_setting("left_handed", false)
+	t._layout()
+	# Dokun: sağa 90°, yumuşak (anında değil)
+	c.hold_basis = Basis()
+	await _tap_pad(game, "rot_turn_r")
+	var mid := _basis_angle_deg(c.hold_basis, Basis())
+	check(mid > 3.0 and mid < 87.0, "adım yumuşak ilerliyor (%.1f°)" % mid)
+	await _wait_step(game)
+	check(_basis_angle_deg(c.hold_basis, Basis(Vector3.UP, -PI * 0.5)) < 0.5, "dokunuş = sağa tam 90° (%.2f°)" % _basis_angle_deg(c.hold_basis, Basis(Vector3.UP, -PI * 0.5)))
+	check(c.hold_basis.z.dot(Vector3.LEFT) > 0.99, "önü sağa döndü")
+	# Eğik tutulan eşya: dokunuş bir sonraki temiz duruşa oturur
+	c.hold_basis = Basis(Vector3.UP, deg_to_rad(-30.0)) * Basis(Vector3.RIGHT, deg_to_rad(8.0))
+	await _tap_pad(game, "rot_turn_r")
+	await _wait_step(game)
+	check(_basis_angle_deg(c.hold_basis, Basis(Vector3.UP, -PI * 0.5)) < 0.5, "eğikten sonra temiz 90° duruş")
+	# Art arda iki dokunuş = 180°
+	c.hold_basis = Basis()
+	await _tap_pad(game, "rot_turn_l")
+	await _tap_pad(game, "rot_turn_l")
+	await _wait_step(game, 200)
+	check(_basis_angle_deg(c.hold_basis, Basis(Vector3.UP, PI)) < 0.5, "iki dokunuş = 180° (%.1f°)" % _basis_angle_deg(c.hold_basis, Basis(Vector3.UP, PI)))
+	# Öne yatır: üst yüz ileri (oyuncudan uzağa); ters dikey ayarı okları etkilemez
+	GameState.set_setting("invert_pitch", true)
+	c.hold_basis = Basis()
+	await _tap_pad(game, "rot_tilt_f")
+	await _wait_step(game)
+	check(c.hold_basis.y.dot(Vector3.FORWARD) > 0.99, "öne yatır: üst yüz ileri bakıyor")
+	GameState.set_setting("invert_pitch", false)
+	# Sağa devir: üst yüz sağa
+	c.hold_basis = Basis()
+	await _tap_pad(game, "rot_roll_r")
+	await _wait_step(game)
+	check(c.hold_basis.y.dot(Vector3.RIGHT) > 0.99, "sağa devir: üst yüz sağa bakıyor")
+	# Basılı tut: akıcı, sürekli dönüş; bırakınca ek 90° adım yok
+	c.hold_basis = Basis()
+	var bt: TouchButton = t.buttons.rot_turn_r
+	bt.touch_down(0)
+	var seen := []
+	for i in 45:
+		await get_tree().physics_frame
+		if i % 15 == 14:
+			seen.append(_basis_angle_deg(c.hold_basis, Basis()))
+	bt.touch_up()
+	for i in 3:
+		await get_tree().physics_frame
+	var held := _basis_angle_deg(c.hold_basis, Basis())
+	check(float(seen[0]) < float(seen[1]) and float(seen[1]) < float(seen[2]), "basılı tutunca sürekli döner (%s)" % str(seen))
+	check(held > 15.0 and held < 75.0, "basılı tutma serbest açı verir, adım atmaz (%.1f°)" % held)
+	check(not c.is_stepping(), "uzun basış sonrası adım sırası boş")
+	# Hizalama yardımı: 90°'ye birkaç derece yakın bırakılınca oturur; uzaksa dokunmaz
+	c.hold_basis = Basis(Vector3.UP, deg_to_rad(4.0))
+	c._since_free_rot = 0.0
+	for i in 40:
+		await get_tree().physics_frame
+	check(_basis_angle_deg(c.hold_basis, Basis()) < 0.3, "4° sapma kendiliğinden hizalandı")
+	c.hold_basis = Basis(Vector3.UP, deg_to_rad(20.0))
+	c._since_free_rot = 0.0
+	for i in 40:
+		await get_tree().physics_frame
+	check(absf(_basis_angle_deg(c.hold_basis, Basis()) - 20.0) < 0.5, "20° bilerek verilen açı korunur")
+	# Duruş göstergesi eşyayı izler
+	await get_tree().physics_frame
+	check(t.buttons.reset.gizmo_basis.is_equal_approx(c.hold_basis), "gösterge eşyanın duruşunu gösterir")
+	# DÜZELT: göstergeye dokununca düz duruş
+	t.buttons.reset.touch_down(1)
+	t.buttons.reset.touch_up()
+	for i in 3:
+		await get_tree().physics_frame
+	check(_basis_angle_deg(c.hold_basis, Basis()) < 0.1, "göstergeye dokunmak duruşu düzeltir")
+	# Bırakınca takım gizlenir, basılı kalan tuş adım üretmez
+	t.buttons.rot_turn_r.touch_down(0)
+	game.input.press("interact")
+	for i in 20:
+		await get_tree().physics_frame
+	t.buttons.rot_turn_r.touch_up()
+	for i in 3:
+		await get_tree().physics_frame
+	check(not p.is_holding() and not t.buttons.rot_turn_r.visible, "bırakınca yön tuşları gizlenir")
+	check(game.input.rot_steps == Vector3.ZERO and game.input.pad_rotate == Vector3.ZERO, "bırakınca bekleyen dönüş kalmaz")
+	game.queue_free()
+	await get_tree().process_frame
+	# Dev eşya: adım da uç hızı sınırına uyar
+	var g2 := Game.new()
+	g2.setup(16)
+	add_child(g2)
+	for i in 10:
+		await get_tree().physics_frame
+	await _grab_item(g2)
+	var c2 := g2.player.carry
+	check(g2.player.is_holding() and c2.is_giant(), "dev eşya elde")
+	var lim := c2.max_rotation_deg(1.0 / 60.0)
+	await _tap_pad(g2, "rot_turn_r")
+	var prev := c2.hold_basis
+	var worst := 0.0
+	for i in 60:
+		await get_tree().physics_frame
+		worst = maxf(worst, _basis_angle_deg(c2.hold_basis, prev))
+		prev = c2.hold_basis
+	check(worst <= lim + 0.05 and worst > 0.0, "dev eşya yavaş döner (kare başı %.2f° ≤ %.2f°)" % [worst, lim])
+	g2.queue_free()
+	await get_tree().process_frame
 
 
 ## Birinci şahıs: kamera gözde, kafa dönerken gövde/eller/eşya sabit; LOOK ile üçüncü şahsa dönülür.

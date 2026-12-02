@@ -82,6 +82,10 @@ const PUT_DOWN_SPEED := 0.9          # m/s, yavaşça yere bırakma
 const ROTATE_DEG_PER_PIXEL := 0.32
 const PRECISE_MULT := 0.25
 const KEY_ROTATE_DEG_PER_SEC := 90.0
+const ROTATE_STEP_DEG := 90.0         # yön tuşuna dokunma: bu kadar döner
+const ROTATE_STEP_SPEED := 320.0      # derece/sn: adım dönüşünün hızı (yumuşak animasyon)
+const ROTATE_HOLD_DELAY := 0.22       # sn: bu süreden uzun basılı tutulursa serbest, akıcı dönüş
+const SNAP_ASSIST_DEG := 6.0          # serbest dönüş bırakılınca 90°'ye bu kadar yakınsa hizalanır
 
 # --- Hasar modeli ---
 const DURABILITY_MAX := 100.0
@@ -154,6 +158,8 @@ func _setup_input_map() -> void:
 		"rot_pitch_down": [KEY_K],
 		"rot_roll_left": [KEY_U],
 		"rot_roll_right": [KEY_O],
+		"rot_step_left": [KEY_Z],
+		"rot_step_right": [KEY_X],
 		"lift_up": [KEY_E],
 		"lift_down": [KEY_Q],
 		"precise": [KEY_SHIFT],

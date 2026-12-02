@@ -185,6 +185,14 @@ func _exit_tree() -> void:
 	if _task != -1:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	# Çıkışta çalan sesleri durdur ve bırak (yoksa çalma nesnesi kapanışta sızıntı olarak kalır)
+	for p in _pool:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	if is_instance_valid(_music):
+		_music.stop()
+		_music.stream = null
 
 
 func _to_wav(buf: PackedFloat32Array) -> AudioStreamWAV:

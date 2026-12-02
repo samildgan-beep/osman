@@ -258,6 +258,8 @@ func _physics_process(delta: float) -> void:
 	hud.set_time(elapsed + penalty)
 	_update_guide()
 	_update_drop_hint()
+	if player.is_holding():
+		touch.set_item_pose(player.carry.hold_basis, item.half)
 	_check_safety()
 	_check_win(delta)
 	_update_tutorial(delta)
@@ -274,6 +276,10 @@ func _gather_keyboard() -> void:
 		Input.get_axis("rot_yaw_left", "rot_yaw_right"),
 		Input.get_axis("rot_pitch_up", "rot_pitch_down"),
 		Input.get_axis("rot_roll_left", "rot_roll_right"))
+	if Input.is_action_just_pressed("rot_step_left"):
+		input.step_rotation(0, -1.0)
+	if Input.is_action_just_pressed("rot_step_right"):
+		input.step_rotation(0, 1.0)
 	var kl := Input.get_axis("lift_down", "lift_up")
 	if kl != 0.0:
 		input.lift = kl
@@ -427,7 +433,7 @@ func _update_drop_hint() -> void:
 			touch.highlight("interact", on)
 		if on:
 			if str(info.goal_type) == "spot":
-				hud.hint("Line it up, FRONT facing the room, then DROP!", 3.0)
+				hud.hint("Line it up, FRONT (orange arrow on the pad) facing the room, then DROP!", 3.0)
 			else:
 				hud.hint("You made it: DROP it here!", 2.5)
 
@@ -521,7 +527,7 @@ func _check_win(delta: float) -> void:
 			_goal_hold = 0.0
 			if _orient_hint_cd <= 0.0:
 				_orient_hint_cd = 5.0
-				hud.hint("Almost! Stand it upright with the FRONT facing the room.", 3.5)
+				hud.hint("Almost! Stand it upright with the FRONT (orange arrow) facing the room.", 3.5)
 				npc.hint_orientation()
 			return
 		_goal_hold += delta
@@ -644,7 +650,7 @@ func _setup_tutorial() -> void:
 	_tutorial = [
 		{"t": "Joystick on the left: push up to walk, left/right to turn on the spot. Walk to the box.", "hl": "", "done": func() -> bool: return player._can_pick() or player.is_holding()},
 		{"t": "Press GRAB to pick up the box.", "hl": "interact", "done": func() -> bool: return player.is_holding()},
-		{"t": "Swipe with one finger on the right side to rotate the box. ROLL unlocks the third axis.", "hl": "", "done": func() -> bool: return player.carry.rotated_total_deg > 60.0, "timeout": 12.0},
+		{"t": "Turn the box with the arrow pad: tap an arrow for a clean 90° turn, hold it to rotate smoothly. You can also swipe on the right side.", "hl": "rot_turn_r", "done": func() -> bool: return player.carry.rotated_total_deg > 60.0, "timeout": 12.0},
 		{"t": "Use LIFT / LOWER to raise or lower it. Hold FINE to rotate slowly.", "hl": "lift_up", "done": func() -> bool: return player.carry.lift_used, "timeout": 10.0},
 		{"t": "Follow the green arrow: enter the building and climb the stairs. A yellow edge means you're about to hit something!", "hl": "", "done": func() -> bool: return player.global_position.y > float(info.top_floor_y) - 0.4},
 		{"t": "The owner is waiting at the door. Step into the green zone and press DROP.", "hl": "interact", "done": func() -> bool: return false},

@@ -9,7 +9,7 @@ func _ready() -> void:
 	if args.size() > 0:
 		out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
-	await _women_shots()
+	await _controls_shots()
 	get_tree().quit()
 
 
@@ -52,6 +52,47 @@ func _follow_shots(id: int, tag: String) -> void:
 	await _snap(tag + "_landing_turn")
 	game.queue_free()
 	await _wait(5)
+
+
+## Yön tuşu takımı: düz, sağa çevrilmiş, öne yatırılmış, basılı tuş ve sol el düzeni.
+func _controls_shots() -> void:
+	var game := Game.new()
+	game.setup(6)
+	add_child(game)
+	await _wait_frames_game(60)
+	var p := game.player
+	var to_item := game.item.global_position - p.global_position
+	to_item.y = 0
+	p.teleport(game.item.global_position - to_item.normalized() * (1.0 + game.item.half.z) + Vector3(0, 0.05 - game.item.global_position.y, 0), atan2(-to_item.x, -to_item.z))
+	await _wait_frames_game(10)
+	game.input.press("interact")
+	await _wait_frames_game(60)
+	await _snap("controls_holding")
+	p.carry.hold_basis = Basis(Vector3.UP, -PI * 0.5)
+	await _wait_frames_game(30)
+	await _snap("controls_turned")
+	p.carry.hold_basis = Basis(Vector3.RIGHT, -PI * 0.5)
+	await _wait_frames_game(30)
+	await _snap("controls_tilted")
+	p.carry.hold_basis = Basis()
+	game.touch.buttons.rot_roll_r.touch_down(0)
+	await _wait_frames_game(20)
+	await _snap("controls_pressed")
+	game.touch.buttons.rot_roll_r.touch_up()
+	await _wait_frames_game(30)
+	GameState.set_setting("left_handed", true)
+	await _wait_frames_game(10)
+	game.touch._layout()
+	await _wait_frames_game(5)
+	await _snap("controls_left_handed")
+	GameState.set_setting("left_handed", false)
+	game.queue_free()
+	await _wait(5)
+
+
+func _wait_frames_game(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
 
 
 ## Karakterin yakın plan portresi: önden ve yandan, boşta ve eşya taşırken.

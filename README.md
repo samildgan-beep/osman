@@ -24,11 +24,12 @@ Masaüstünde fare ile dokunmatik taklit edilir (sol tık = parmak). Klavye kıs
 |---|---|---|
 | Joystick yukarı / aşağı | W / S | İleri / geri yürü (az itersen yavaş) |
 | Joystick sağ / sol | A / D | Karakteri olduğu yerde kontrollü döndür (FINE basılıyken daha yavaş) |
-| Sağ tarafta tek parmak kaydır | J/L, I/K | Eşyayı döndür (yatay: sağa/sola, dikey: öne/arkaya yatır) |
-| **ROLL** (aç/kapa) | U/O | Üçüncü eksen: eşyayı kendi etrafında yan yatır |
+| **Yön tuşu takımı** (eşya elde iken) | Z / X (90° çevir), J/L, I/K, U/O | Eşyayı çevir: **TURN** ◄ ► sağa/sola çevir, **TILT** ▲ ▼ üst yüzü öne/arkaya yatır, **ROLL** (üst köşeler) sağa/sola devir. **Dokun = temiz 90° adım** (yumuşak dönüş, eğik eşya en yakın düz duruşa oturur, art arda dokunuşlar sıraya girer); **basılı tut = akıcı serbest dönüş** (FINE ile çok yavaş). Serbest döndürme düz duruşa 6°'den yakın bırakılırsa kendiliğinden hizalanır |
+| Takımın ortası: duruş göstergesi | T | Eşyanın oyuncuya göre duruşunu küçük 3B kutu olarak gösterir (turuncu ok = eşyanın ÖN yüzü). Dokununca açı sıfırlanır (RESET) |
+| Sağ tarafta tek parmak kaydır | — | Eşyayı serbestçe döndür (yatay: sağa/sola, dikey: öne/arkaya yatır). Ayarlardaki "dikey ters" yalnızca kaydırmayı etkiler |
+| **ROLL swipe** (aç/kapa) | — | Kaydırmayı üçüncü eksene (yana devir) geçirir |
 | **LIFT / LOWER** (basılı tut) | E / Q | Eşyayı yükselt / alçalt |
 | **FINE** (basılı tut) | Shift | Döndürme yavaşlar, ince ayar |
-| **RESET** | T | Eşyanın açısını sıfırla |
 | **GRAB / DROP** | Boşluk / F | Eşyayı al, yavaşça yere bırak, kapı kapat (CLOSE) |
 | **REST** | R | Eşyayı bırak ve dinlen (dayanıklılık hızlı dolar) |
 | İki parmak kaydır / sıkıştır | Sağ tık sürükle, tekerlek | Kamerayı geçici çevir / yakınlaştır (ana kamera karakterin arkasına geri döner) |
@@ -36,6 +37,8 @@ Masaüstünde fare ile dokunmatik taklit edilir (sol tık = parmak). Klavye kıs
 | **1P** (aç/kapa) | 4 | Birinci şahıs (göz) kamerası: iki parmak kaydır / sağ tık sürükle ile yalnızca kafa döner (sağa-sola ±83°, yukarı-aşağı); gövde, eller ve eşya sabit kalır. BACK bakışı ortalar; TOP/SIDE/LOOK üçüncü şahsa döner |
 | **LOOK** (aç/kapa) | V / C | Serbest kamera: karakter durur; joystick/WASD kamerayı sahnede gezdirir, kaydırınca her yöne (yukarı/aşağı dahil) bakar, iki parmak yukarı/aşağı veya LIFT/LOWER (E/Q) yükseltir |
 | **II** | Esc / P | Duraklat |
+
+Ayarlar → **Left-handed mode**: joystick sağa, düğmeler ve yön tuşu takımı sola geçer; okların anlamı aynı kalır.
 
 ## Oyunun özellikleri
 

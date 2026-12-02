@@ -6,6 +6,8 @@ extends RefCounted
 var move := Vector2.ZERO            # x: sağ, y: ileri (-1..1)
 var rotate_px := Vector2.ZERO       # sağ alan tek parmak kaydırması (piksel)
 var key_rotate := Vector3.ZERO      # klavye: (yaw, pitch, roll) -1..1
+var rot_steps := Vector3.ZERO       # yön tuşu dokunuşları: (yaw, pitch, roll) derece (90° adımlar)
+var pad_rotate := Vector3.ZERO      # yön tuşlarına basılı tutma: (yaw, pitch, roll) -1..1
 var roll_mode := false              # açıkken yatay kaydırma kendi etrafında yatırır
 var lift := 0.0                     # -1 indir, +1 kaldır
 var precise := false
@@ -26,6 +28,17 @@ func consume(action: String) -> bool:
 		_pressed.erase(action)
 		return true
 	return false
+
+
+## Yön tuşuna dokunma: eksende 90°'lik adım iste. axis: 0 yaw (sağa +), 1 pitch (arkaya +), 2 roll (sağa +)
+func step_rotation(axis: int, sign_v: float) -> void:
+	rot_steps[axis] += sign_v * Config.ROTATE_STEP_DEG
+
+
+func take_rot_steps() -> Vector3:
+	var v := rot_steps
+	rot_steps = Vector3.ZERO
+	return v
 
 
 func take_rotate_px() -> Vector2:
@@ -56,6 +69,8 @@ func clear() -> void:
 	move = Vector2.ZERO
 	rotate_px = Vector2.ZERO
 	key_rotate = Vector3.ZERO
+	rot_steps = Vector3.ZERO
+	pad_rotate = Vector3.ZERO
 	lift = 0.0
 	precise = false
 	cam_orbit_px = Vector2.ZERO

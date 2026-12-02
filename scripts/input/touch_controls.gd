@@ -3,7 +3,25 @@ extends Control
 ## Ekran üstü dokunmatik kontroller.
 ## Sol alan: dinamik sanal joystick (parmağın değdiği yerde belirir).
 ## Sağ alan: tek parmak = eşyayı döndür (eşya yoksa kamera), iki parmak = kamera döndür + sıkıştır.
-## Düğmeler: AL/BIRAK, MOLA, KALDIR, İNDİR, HASSAS, YATIR (3. eksen), DÜZELT, kamera ve duraklat.
+## Düğmeler: AL/BIRAK, MOLA, KALDIR, İNDİR, HASSAS, kamera ve duraklat.
+## Eşya elde iken yön tuşu takımı: çevir (sağa/sola), yatır (öne/arkaya), devir (sağa/sola);
+## dokun = 90° adım (yumuşak), basılı tut = serbest akıcı dönüş. Ortada eşyanın duruşunu gösteren
+## 3B gösterge (dokun = düzelt). ROLL: tek parmak kaydırmayı devirme eksenine geçirir.
+
+## Yön tuşları: kimlik → (eksen, yön). Eksen 0 çevir (sağa +), 1 yatır (arkaya +), 2 devir (sağa +)
+const ROT_KEYS := {
+	"rot_turn_l": [0, -1.0], "rot_turn_r": [0, 1.0],
+	"rot_tilt_f": [1, -1.0], "rot_tilt_b": [1, 1.0],
+	"rot_roll_l": [2, -1.0], "rot_roll_r": [2, 1.0],
+}
+
+const PAD_OFFSETS := {
+	"reset": Vector2(0, 0),
+	"rot_turn_l": Vector2(-70, 0), "rot_turn_r": Vector2(70, 0),
+	"rot_tilt_f": Vector2(0, -70), "rot_tilt_b": Vector2(0, 70),
+	"rot_roll_l": Vector2(-70, -70), "rot_roll_r": Vector2(70, -70),
+	"mode": Vector2(70, 70),
+}
 
 const JOY_RADIUS := 72.0
 const JOY_ZONE := 0.45   # ekranın sol %45'i joystick alanı
@@ -29,8 +47,14 @@ func _ready() -> void:
 	_make_button("lift_up", "LIFT", "hold", 38.0)
 	_make_button("lift_down", "LOWER", "hold", 38.0)
 	_make_button("precise", "FINE", "hold", 40.0)
-	_make_button("mode", "ROLL", "toggle", 36.0)
+	_make_button("mode", "ROLL", "toggle", 31.0)
 	_make_button("reset", "RESET", "tap", 34.0)
+	buttons.reset.icon = "gizmo"
+	for id: String in ROT_KEYS:
+		_make_button(id, "", "hold", 31.0)
+		buttons[id].icon = {"rot_turn_l": "turn_l", "rot_turn_r": "turn_r", "rot_tilt_f": "tilt_f",
+			"rot_tilt_b": "tilt_b", "rot_roll_l": "roll_l", "rot_roll_r": "roll_r"}[id]
+		buttons[id].accent = Color(0.45, 0.8, 1.0)
 	_make_button("cam_back", "BACK", "tap", 30.0)
 	_make_button("cam_top", "TOP", "tap", 30.0)
 	_make_button("cam_side", "SIDE", "tap", 30.0)
@@ -41,7 +65,7 @@ func _ready() -> void:
 	buttons.fpv.accent = Color(1.0, 0.6, 0.25)
 	buttons.fpv.toggled_state.connect(func(_on: bool): state.press("cam_first"))
 	buttons.interact.accent = Color(0.35, 0.85, 0.45)
-	buttons.mode.sublabel = "3rd axis"
+	buttons.mode.sublabel = "swipe"
 	buttons.interact.tapped.connect(func(): state.press("interact"))
 	buttons.rest.tapped.connect(func(): state.press("rest"))
 	buttons.reset.tapped.connect(func(): state.press("reset_rotation"))
@@ -83,8 +107,6 @@ func _layout() -> void:
 		"lift_up": Vector2(W - 262, H - 262),
 		"lift_down": Vector2(W - 262, H - 168),
 		"rest": Vector2(W - 262, H - 72),
-		"reset": Vector2(W - 370, H - 160),
-		"mode": Vector2(W - 370, H - 66),
 		"cam_back": Vector2(W - 205, 62),
 		"cam_top": Vector2(W - 135, 62),
 		"cam_side": Vector2(W - 65, 62),
@@ -92,18 +114,37 @@ func _layout() -> void:
 		"look": Vector2(W - 365, 62),
 		"fpv": Vector2(W - 440, 62),
 	}
-	for id in buttons:
-		var b: TouchButton = buttons[id]
+	for id in pos:
 		var p: Vector2 = pos[id]
 		if _left_handed and not id.begins_with("cam_") and id != "pause" and id != "look" and id != "fpv":
 			p.x = W - p.x
-		b.position = p - b.size * 0.5
+		pos[id] = p
+	# Yön tuşu takımı (artı biçimi + üst köşelerde devirme), ortada duruş göstergesi.
+	# Sol el düzeninde yalnızca takımın yeri aynalanır; sağ/sol okların anlamı korunur.
+	var pc := Vector2(W - 450, H - 150)
+	if _left_handed:
+		pc.x = W - pc.x
+	for id: String in PAD_OFFSETS:
+		pos[id] = pc + PAD_OFFSETS[id]
+	for id in buttons:
+		var b: TouchButton = buttons[id]
+		b.position = (pos[id] as Vector2) - b.size * 0.5
 
 
 func set_holding(v: bool) -> void:
 	holding = v
 	for id: String in ["lift_up", "lift_down", "precise", "mode", "reset"]:
 		buttons[id].set_enabled(v)
+	# Yön tuşu takımı yalnızca eşya elde iken görünür
+	for id: String in ROT_KEYS:
+		buttons[id].visible = v
+		buttons[id].set_enabled(v)
+	if not v:
+		_rot_hold.clear()
+		if state != null:
+			state.pad_rotate = Vector3.ZERO
+	buttons.reset.visible = v
+	buttons.mode.visible = v
 	if state != null and state.look_mode:
 		for id: String in ["lift_up", "lift_down"]:
 			buttons[id].set_enabled(true)
@@ -124,6 +165,37 @@ func highlight(id: String, on: bool) -> void:
 var _laid_size := Vector2.ZERO
 
 
+var _rot_hold := {}       # yön tuşu → basılı kalma süresi
+
+
+## Yön tuşları: kısa dokunuş 90° adım, uzun basış serbest dönüş (bırakınca hizalama yardımı).
+func _update_rot_keys(delta: float) -> void:
+	var cont := Vector3.ZERO
+	for id: String in ROT_KEYS:
+		var b: TouchButton = buttons[id]
+		var axis: int = ROT_KEYS[id][0]
+		var sgn: float = ROT_KEYS[id][1]
+		if b.is_down:
+			_rot_hold[id] = float(_rot_hold.get(id, 0.0)) + delta
+			if float(_rot_hold[id]) > Config.ROTATE_HOLD_DELAY:
+				cont[axis] += sgn
+		elif _rot_hold.has(id):
+			if float(_rot_hold[id]) <= Config.ROTATE_HOLD_DELAY:
+				state.step_rotation(axis, sgn)
+				AudioManager.play("click", -12.0, 1.0 + 0.1 * axis, 0.03)
+			_rot_hold.erase(id)
+	state.pad_rotate = cont
+
+
+## Duruş göstergesini güncelle (Game her karede çağırır).
+func set_item_pose(b: Basis, half: Vector3) -> void:
+	var g: TouchButton = buttons.reset
+	if not g.gizmo_basis.is_equal_approx(b) or not g.gizmo_half.is_equal_approx(half):
+		g.gizmo_basis = b
+		g.gizmo_half = half
+		g.queue_redraw()
+
+
 func _process(_delta: float) -> void:
 	# Boyut sonradan belli olur / ekran döner: düğmeleri yeniden yerleştir
 	if size != _laid_size and size.x > 0.0 and size.y > 0.0:
@@ -140,6 +212,7 @@ func _process(_delta: float) -> void:
 		lift -= 1.0
 	state.lift = lift
 	state.precise = buttons.precise.is_down
+	_update_rot_keys(_delta)
 	if _joy_index >= 0:
 		var d := (_joy_knob - _joy_base) / JOY_RADIUS
 		state.move = Vector2(d.x, -d.y).limit_length(1.0)
@@ -242,10 +315,12 @@ func release_all() -> void:
 	_right_touches.clear()
 	for id in buttons:
 		buttons[id].touch_up()
+	_rot_hold.clear()
 	if state != null:
 		state.move = Vector2.ZERO
 		state.lift = 0.0
 		state.precise = false
+		state.pad_rotate = Vector3.ZERO
 	queue_redraw()
 
 
