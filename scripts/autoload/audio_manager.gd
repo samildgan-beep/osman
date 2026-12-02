@@ -101,7 +101,7 @@ func stop_music() -> void:
 # ---------------------------------------------------------------- Sentez
 
 const SOUND_NAMES := ["thud", "bump", "scrape", "crack", "shatter", "warn", "click", "pickup", "putdown",
-	"step0", "step1", "step2", "step3", "meow", "success", "fail", "star", "tired", "music"]
+	"step0", "step1", "step2", "step3", "meow", "yowl", "squish", "success", "fail", "star", "tired", "music"]
 
 var _task := -1
 var _music_ready := false
@@ -323,6 +323,35 @@ func _synth(nm: String) -> PackedFloat32Array:
 				ph += TAU * f * (1.0 + 0.03 * sin(t * 38.0)) / MIX_RATE
 				var env := sin(PI * clampf(t / 0.62, 0.0, 1.0))
 				_sb[i] = (sin(ph) + 0.45 * sin(ph * 2.0) + 0.2 * sin(ph * 3.0)) * env * 0.22
+		"yowl":
+			# Ezilen kedinin öfkeli çığlığı: "MRRAOW!" — kısa "mrr" hırıltısı, sonra yükselip
+			# düşen, titrek, sert harmonikli bağırış ve tıslama
+			_buf(0.95)
+			var ph2 := 0.0
+			for i in _sb.size():
+				var t := float(i) / MIX_RATE
+				var env := 0.0
+				var f := 0.0
+				if t < 0.12:
+					# mrr: düşük, pürüzlü
+					f = 220.0 + 40.0 * sin(t * 180.0)
+					env = sin(PI * t / 0.12) * 0.5
+				else:
+					var u := clampf((t - 0.12) / 0.78, 0.0, 1.0)
+					f = 520.0 + 760.0 * sin(PI * minf(u * 1.4, 1.0)) * (1.0 - 0.45 * u) + 70.0 * sin(t * 55.0)
+					env = minf(1.0, (t - 0.12) * 25.0) * pow(1.0 - u, 0.7)
+				ph2 += TAU * f / MIX_RATE
+				var v := sin(ph2) + 0.6 * sin(ph2 * 2.0 + 0.4) + 0.35 * sin(ph2 * 3.0) + 0.2 * sin(ph2 * 5.0)
+				# Sert, çatallı ses: hafif kırpma
+				v = clampf(v * 0.9, -1.0, 1.0)
+				_sb[i] = v * env * 0.3
+			_add_noise(0.55, 0.4, 0.22, 7.0, 0.85)   # tıslama
+		"squish":
+			# Komik ezilme: yumuşak "pof" + hızla yükselen gıcırtı
+			_buf(0.45)
+			_add_sine(0.0, 0.14, 160.0, 70.0, 0.6, 18.0)
+			_add_noise(0.0, 0.08, 0.35, 45.0, 0.25)
+			_add_sine(0.05, 0.3, 420.0, 1500.0, 0.25, 7.0)
 		"success":
 			_buf(1.6)
 			var notes := [523.25, 659.25, 783.99, 1046.5, 1318.5]

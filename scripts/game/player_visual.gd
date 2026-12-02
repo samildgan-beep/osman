@@ -46,6 +46,8 @@ var _fatigue := 0.0
 var _grip_l := Vector3.ZERO
 var _grip_r := Vector3.ZERO
 var _grip_on := false
+var _amp := 0.0          # yumuşatılmış yürüyüş genliği (0 duruş … 1 tam adım)
+var _breath := 0.0
 
 
 func _ready() -> void:
@@ -222,84 +224,149 @@ func apply_outfit(o: Dictionary) -> void:
 # ================================================================ animasyon
 
 ## st: {"speed", "holding", "back", "resting", "tired", "backward", "fatigue",
-##      "cheer", "wave", "worried", "sad"}
+##      "turn", "stairs", "weight", "lever", "cheer", "wave", "worried", "sad"}
+##
+## Yürüyüş döngüsü (faz φ; sol uyluk açısı ≈ A·sin φ, sağ bacak yarım tur geride):
+## - Topuk basışı φ=π/2, basma evresi π/2..3π/2, salınım −π/2..π/2 (diz salınımda bükülür,
+##   basışta hafif yaylanır; ayak bileği basışta parmak yukarı, itişte parmak aşağı).
+## - Kalça çift destekte (iki ayak yerde) en alçakta, basan bacağa kayar, salınan tarafa düşer;
+##   kalça bacakla birlikte, göğüs ters yöne döner; kollar bacaklara zıt ve hafif gecikmeli.
+## - Adım boyu ve sıklığı hızla, yük ağırlığıyla, merdivenle değişir. Önde ağır yükte gövde
+##   dengeyi korumak için geriye, sırtta yükte öne eğilir; yük arttıkça dizler bükülür,
+##   ayaklar açılır, yürüyüş paytaklaşır. Dururken nefes alır, ağırlığını yavaşça değiştirir.
 func update_anim(delta: float, st: Dictionary) -> void:
 	if crushed:
 		return
-	_fatigue = lerpf(_fatigue, clampf(float(st.get("fatigue", 0.0)), 0.0, 1.0), 1.0 - exp(-2.0 * delta))
+	var kf := 1.0 - exp(-2.0 * delta)
+	_fatigue = lerpf(_fatigue, clampf(float(st.get("fatigue", 0.0)), 0.0, 1.0), kf)
 	var speed := float(st.get("speed", 0.0))
+	var turn := clampf(float(st.get("turn", 0.0)), 0.0, 1.0)
 	var holding := bool(st.get("holding", false))
 	var back := bool(st.get("back", false))
 	var resting := bool(st.get("resting", false))
 	var tired := bool(st.get("tired", false))
 	var backward := bool(st.get("backward", false))
-	var dir := -1.0 if backward else 1.0
+	var stairs := bool(st.get("stairs", false))
+	var weight := float(st.get("weight", 0.0)) if holding else 0.0
+	var lever := float(st.get("lever", 1.0)) if holding else 1.0
+	var load := clampf((weight - 8.0) / 50.0, 0.0, 1.0)          # 0 hafif … 1 buzdolabı
 	_t += delta
-	_phase += delta * (2.0 + speed * 3.2) * dir
-	var amp := clampf(speed / 2.4, 0.0, 1.0)
 	var k := 1.0 - exp(-10.0 * delta)
 	_arm_pose = lerpf(_arm_pose, (2.0 if back else 1.0) if holding else 0.0, k)
 
-	# --- Gövde eğilmesi ve çömelme
-	var lean_target := 0.04 * amp
+	# --- Yürüyüş genliği ve adım sıklığı
+	var walk := clampf(speed / 1.6, 0.0, 1.0)
+	var in_place := turn * 0.5 * (1.0 - walk)                    # yerinde dönerken küçük adımlar
+	_amp = lerpf(_amp, maxf(walk, in_place), 1.0 - exp(-7.0 * delta))
+	var amp := _amp
+	var step_len := lerpf(0.34, 0.66, clampf(speed / 2.8, 0.0, 1.0)) * (1.0 - 0.32 * load) * (0.8 if stairs else 1.0)
+	var cyc := speed / (2.0 * step_len) if speed > 0.05 else 0.0   # tam döngü/sn (iki adım)
+	if in_place > 0.05:
+		cyc = maxf(cyc, 0.85)
+	cyc = minf(cyc, 2.4)
+	_phase = wrapf(_phase + TAU * cyc * delta * (-1.0 if backward else 1.0), -PI, PI)
+	var ph := _phase
+	_breath += delta * TAU * lerpf(0.25, 0.75, maxf(_fatigue, 0.6 * float(tired)))
+
+	# --- Gövde eğilmesi (+x geriye, −x öne)
+	var lean_target := -0.05 * walk
 	if back and holding:
-		lean_target = -0.36
+		lean_target = -0.28 - 0.12 * load                         # sırtta yük: öne eğil
 	elif holding:
-		lean_target = -0.08
+		# Önde yük: dengeyi korumak için geriye yaslan (ağırlık ve kaldıraçla artar)
+		lean_target = 0.03 + 0.1 * load + 0.04 * (lever - 1.0)
+	if stairs:
+		lean_target -= 0.12                                       # merdivende öne
 	if tired:
 		lean_target -= 0.1
 	if holding:
-		lean_target -= 0.5 * _fatigue
+		lean_target -= 0.5 * _fatigue                             # yorgunlukla yavaş yavaş eğilir
 	if resting:
 		lean_target = -0.5
 	_lean = lerpf(_lean, lean_target, k)
-	_crouch = lerpf(_crouch, 0.2 if resting else (0.12 * _fatigue if holding else 0.0), k)
-	_torso.rotation = Vector3(_lean, sin(_phase) * 0.06 * amp, 0.0)
-	_hips.position = Vector3(0.0, HIP_Y - _crouch + absf(sin(_phase)) * 0.03 * amp, 0.0)
-	_hips.rotation.y = -sin(_phase) * 0.08 * amp
+	_crouch = lerpf(_crouch, 0.2 if resting else (0.05 * load + 0.12 * _fatigue if holding else 0.0), k)
 
-	# --- Bacaklar: kalça salınımı + diz bükülmesi (öne giden bacakta diz kıvrılır)
-	var swing := sin(_phase) * 0.55 * amp
-	var bend_l := 0.06 + 0.85 * amp * maxf(0.0, cos(_phase))
-	var bend_r := 0.06 + 0.85 * amp * maxf(0.0, -cos(_phase))
-	var crouch_bend := _crouch * 3.2 + 0.4 * _fatigue * float(holding)
+	# --- Kalça: dikey iniş-çıkış (çift destekte en alçak), yana kayma, düşme, dönme
+	var waddle := 1.0 + 1.2 * load
+	var idle := 1.0 - amp
+	var bob := -0.032 * amp * absf(sin(ph)) * (1.0 + 0.4 * load)
+	var shift := 0.028 * amp * cos(ph) * waddle + 0.018 * idle * sin(_t * 0.55)   # dururken ağırlık değiştirir
+	_hips.position = Vector3(shift, HIP_Y - _crouch + bob, 0.0)
+	var roll := 0.05 * amp * cos(ph) * waddle + 0.02 * idle * sin(_t * 0.55)
+	_hips.rotation = Vector3(0.0, -0.11 * amp * sin(ph), roll)
+
+	# --- Göğüs: kalçaya ters döner (kollar kilitliyken az), ters yatar, nefes alır
+	var counter := 0.22 if not holding else 0.07
+	var breath := sin(_breath) * lerpf(0.012, 0.03, _fatigue)
+	_torso.rotation = Vector3(_lean + breath, counter * amp * sin(ph), -roll * 0.75)
+	_torso.position.y = breath * 0.25
+
+	# --- Bacaklar
+	var thigh_a := 0.42 * amp * (0.75 if load > 0.5 else 1.0)
+	var base_knee := 0.04 + 0.25 * load * float(holding) + _crouch * 3.0 + 0.35 * _fatigue * float(holding)
+	var spread := 0.03 + 0.06 * load
 	if resting:
 		_hip_l.rotation = Vector3(lerpf(_hip_l.rotation.x, 0.9, k), 0, -0.08)
 		_hip_r.rotation = Vector3(lerpf(_hip_r.rotation.x, 0.9, k), 0, 0.08)
 		_knee_l.rotation = Vector3(-1.2, 0, 0)
 		_knee_r.rotation = Vector3(-1.2, 0, 0)
+		_level_feet()
 	else:
-		_hip_l.rotation = Vector3(swing + crouch_bend * 0.5, 0, -0.03)
-		_hip_r.rotation = Vector3(-swing + crouch_bend * 0.5, 0, 0.03)
-		_knee_l.rotation = Vector3(-(bend_l + crouch_bend), 0, 0)
-		_knee_r.rotation = Vector3(-(bend_r + crouch_bend), 0, 0)
-
-	_level_feet()
+		_leg(_hip_l, _knee_l, _ankle_l, ph, thigh_a, base_knee, -spread, stairs, amp)
+		_leg(_hip_r, _knee_r, _ankle_r, ph + PI, thigh_a, base_knee, spread, stairs, amp)
+		# Dururken hafif ağırlık değişimi: bir diz hafifçe gevşer
+		if idle > 0.5:
+			var w := sin(_t * 0.55)
+			_knee_l.rotation.x -= 0.06 * idle * maxf(0.0, w)
+			_knee_r.rotation.x -= 0.06 * idle * maxf(0.0, -w)
 
 	# --- Kollar
+	if holding:
+		# Yük ağırlaştıkça omuzlar hafifçe kalkar (çaba)
+		var shrug := 0.025 * load + 0.02 * _fatigue
+		_sh_l.position.y = 0.5 + shrug
+		_sh_r.position.y = 0.5 + shrug
+	else:
+		_sh_l.position.y = 0.5
+		_sh_r.position.y = 0.5
 	if _grip_on and holding and not resting:
-		# Eller eşyanın tutma noktalarına iki kemikli IK ile uzanır
-		_ik(_sh_l, _el_l, _to_torso(_grip_l), -1.0)
-		_ik(_sh_r, _el_r, _to_torso(_grip_r), 1.0)
+		# Eller eşyanın tutma noktalarına iki kemikli IK ile uzanır. Sırttaki yükte eller omuzların
+		# üstünden geriye uzanır, dirsekler öne-yukarı bakar (askı tutar gibi).
+		if back:
+			_ik(_sh_l, _el_l, _to_torso(_grip_l), -1.0, Vector3(-0.3, 0.35, -1.0))
+			_ik(_sh_r, _el_r, _to_torso(_grip_r), 1.0, Vector3(0.3, 0.35, -1.0))
+		else:
+			_ik(_sh_l, _el_l, _to_torso(_grip_l), -1.0)
+			_ik(_sh_r, _el_r, _to_torso(_grip_r), 1.0)
 	elif resting:
 		_set_arm(_sh_l, _el_l, Vector3(0.55, 0, 0.1), 0.5)
 		_set_arm(_sh_r, _el_r, Vector3(0.55, 0, -0.1), 0.5)
 	else:
-		var arm_sw := swing * 0.9
-		_set_arm(_sh_l, _el_l, Vector3(-arm_sw, 0, 0.06), 0.15 + 0.3 * amp + maxf(0.0, -arm_sw) * 0.4)
-		_set_arm(_sh_r, _el_r, Vector3(arm_sw, 0, -0.06), 0.15 + 0.3 * amp + maxf(0.0, arm_sw) * 0.4)
+		# Kollar bacaklara zıt, hafif gecikmeli; öne giderken dirsek daha çok bükülür
+		var arm_a := 0.42 * amp
+		var al := -arm_a * sin(ph - 0.25)
+		var ar := arm_a * sin(ph - 0.25)
+		var hang := 0.06 + 0.02 * sin(_breath)                    # dururken kollar hafifçe önde, nefesle
+		_set_arm(_sh_l, _el_l, Vector3(al + hang * idle, 0, 0.07 + 0.03 * amp), 0.12 + 0.18 * amp + maxf(0.0, al) * 0.7)
+		_set_arm(_sh_r, _el_r, Vector3(ar + hang * idle, 0, -0.07 - 0.03 * amp), 0.12 + 0.18 * amp + maxf(0.0, ar) * 0.7)
 
-	# --- Baş
-	var head_x := -0.25 if tired else (-0.12 if back and holding else 0.0)
+	# --- Baş: bakışı sabit tutar (gövdenin dönüşünü ve eğilmesini kısmen geri alır)
+	var head_x := -_lean * 0.55 - breath * 0.6
+	if tired:
+		head_x -= 0.22
+	elif back and holding:
+		head_x -= 0.05
 	if holding:
 		head_x -= 0.28 * _fatigue
-	_head.rotation = Vector3(head_x, 0, 0)
+	if stairs:
+		head_x -= 0.12                                            # basamaklara bakar
+	_head.rotation = Vector3(head_x, -(_hips.rotation.y + _torso.rotation.y) * 0.7, -_torso.rotation.z * 0.5)
 
 	# --- Yorgunluk titremesi
 	if holding and _fatigue > 0.6 and not resting:
 		var tr := (_fatigue - 0.6) * 2.5
-		_hips.position.x = sin(_t * 47.0) * 0.01 * tr
-		_torso.rotation.z = sin(_t * 31.0) * 0.03 * tr
+		_hips.position.x += sin(_t * 47.0) * 0.01 * tr
+		_torso.rotation.z += sin(_t * 31.0) * 0.03 * tr
 
 	# --- Duygu pozları (ev sahibi ve bölüm sonu)
 	if bool(st.get("cheer", false)):
@@ -332,6 +399,36 @@ func update_anim(delta: float, st: Dictionary) -> void:
 		_torso.rotation = Vector3(-0.2, 0, 0)
 
 
+## Tek bacak: uyluk salınımı, diz (salınımda bükülür, topuk basışından sonra yaylanır),
+## ayak bileği (basışta parmak yukarı, itişte parmak aşağı, salınımda yerden kalkık).
+## p: bu bacağın fazı; uyluk ≈ thigh_a·sin p (+ öne).
+func _leg(hip: Node3D, knee: Node3D, ankle: Node3D, p: float, thigh_a: float, base_knee: float, splay: float, stairs: bool, amp: float) -> void:
+	var swing := maxf(0.0, cos(p))                             # salınım evresi (uyluk öne gidiyor)
+	var thigh := thigh_a * sin(p) + 0.04 * amp
+	var knee_b := base_knee + 1.05 * amp * pow(swing, 1.4)
+	# Basış sonrası yaylanma (yük emme)
+	knee_b += 0.2 * amp * _bump(p, PI * 0.5 + 0.45, 0.6)
+	if stairs:
+		# Merdivende diz yükselir: salınımda uyluk ve diz daha çok bükülür
+		thigh += 0.45 * amp * pow(swing, 1.2)
+		knee_b += 0.55 * amp * pow(swing, 1.2)
+	hip.rotation = Vector3(thigh + base_knee * 0.45, 0.0, splay)
+	knee.rotation = Vector3(-knee_b, 0.0, 0.0)
+	# Ayak: önce yere paralel, sonra topuk basışı / parmak itişi
+	var ankle_x := -(hip.rotation.x + knee.rotation.x) * 0.85
+	ankle_x += 0.24 * amp * _bump(p, PI * 0.5, 0.5)           # topuk basışı: parmak yukarı
+	ankle_x -= 0.42 * amp * _bump(p, -PI * 0.5 + 0.35, 0.6)   # itiş: parmak aşağı
+	ankle.rotation = Vector3(ankle_x, 0.0, -splay * 0.8)
+
+
+## Fazda tümsek: center çevresinde width yarıçaplı yumuşak 0..1 işlev.
+func _bump(p: float, center: float, width: float) -> float:
+	var d := absf(wrapf(p - center, -PI, PI))
+	if d >= width:
+		return 0.0
+	return cos(d / width * PI * 0.5)
+
+
 ## Ayak bileği: bacak ne kadar dönerse dönsün ayak tabanı yere yakın paralel kalır.
 func _level_feet() -> void:
 	_ankle_l.rotation.x = -(_hip_l.rotation.x + _knee_l.rotation.x) * 0.8
@@ -350,7 +447,7 @@ func _to_torso(world: Vector3) -> Vector3:
 
 ## İki kemikli IK: omuzdan hedef noktaya (gövde uzayında). Dirsek aşağı-dışa doğru bükülür.
 ## Hedefe yetişemiyorsa kol tam uzanır ve hedefe doğru bakar.
-func _ik(sh: Node3D, el: Node3D, target: Vector3, side: float) -> void:
+func _ik(sh: Node3D, el: Node3D, target: Vector3, side: float, pole_dir: Vector3 = Vector3.ZERO) -> void:
 	var s := sh.position
 	var to := target - s
 	var dist := to.length()
@@ -360,7 +457,7 @@ func _ik(sh: Node3D, el: Node3D, target: Vector3, side: float) -> void:
 	var d := clampf(dist, 0.12, L_UPPER + L_LOWER - 0.002)
 	var cos_a := clampf((L_UPPER * L_UPPER + d * d - L_LOWER * L_LOWER) / (2.0 * L_UPPER * d), -1.0, 1.0)
 	var a := acos(cos_a)
-	var pole := Vector3(side * 0.6, -1.0, 0.2).normalized()
+	var pole := (pole_dir if pole_dir != Vector3.ZERO else Vector3(side * 0.6, -1.0, 0.2)).normalized()
 	var perp := pole - dir * pole.dot(dir)
 	if perp.length_squared() < 0.00001:
 		perp = Vector3(side, 0, 0)

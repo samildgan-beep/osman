@@ -12,6 +12,10 @@ func _ready() -> void:
 	await _menu_shots()
 	await _follow_shots(1, "f1")
 	await _strain_shots()
+	await _gait_shots(1, "g_free", false)
+	await _gait_shots(13, "g_washer", true)
+	await _gait_shots(15, "g_fridge", true)
+	await _cat_shots()
 	for fid in [16, 17, 18, 19, 20]:
 		await _factory_shots(fid, "fa%d" % fid)
 	get_tree().quit()
@@ -237,6 +241,81 @@ func _strain_shots() -> void:
 	game.cam.preset("side")
 	await _wait_sec(2.5)
 	await _snap("strain_end")
+	game.queue_free()
+	await _wait(5)
+
+
+## Yürüyüş: sokakta yan kameradan art arda kareler (yüksüz ya da eşyayla).
+func _gait_shots(id: int, tag: String, with_item: bool) -> void:
+	var game := Game.new()
+	game.setup(id)
+	add_child(game)
+	await _wait_sec(0.8)
+	var p := game.player
+	if with_item:
+		var to_item := game.item.global_position - p.global_position
+		to_item.y = 0
+		p.teleport(game.item.global_position - to_item.normalized() * (1.0 + game.item.half.z) + Vector3(0, 0.05 - game.item.global_position.y, 0), atan2(-to_item.x, -to_item.z))
+		await _wait_sec(0.3)
+		game.input.press("interact")
+		await _wait_sec(1.0)
+	# Açık çimenlikte +X yönüne yürü (engel yok)
+	_tp(game, Vector3(16.0, 0.05, 6.0), -PI * 0.5)
+	await _wait_sec(0.6)
+	var cam := Camera3D.new()
+	cam.fov = 38.0
+	add_child(cam)
+	cam.make_current()
+	game.hud.visible = false
+	game.touch.visible = false
+	for i in 110:
+		p.stamina = 100.0
+		game.input.move = Vector2(0, 1)
+		await get_tree().physics_frame
+		if i >= 62 and (i - 62) % 6 == 0:
+			cam.global_position = p.global_position + Vector3(0.0, 1.1, -4.2)
+			cam.look_at(p.global_position + Vector3(0, 0.95, 0))
+			await _snap("%s_%02d" % [tag, (i - 62) / 6])
+	game.input.move = Vector2.ZERO
+	# Duruş (nefes, ağırlık değişimi)
+	await _wait_sec(1.2)
+	cam.global_position = p.global_position + Vector3(2.2, 1.2, -3.2)
+	cam.look_at(p.global_position + Vector3(0, 0.95, 0))
+	await _snap(tag + "_idle")
+	cam.queue_free()
+	game.queue_free()
+	await _wait(5)
+
+
+## Kedi ezilmesi: yassılaşma, yıldızlar, bağırış, yaylanıp kaçış.
+func _cat_shots() -> void:
+	var game := Game.new()
+	game.setup(1)
+	add_child(game)
+	await _wait_sec(0.8)
+	# Açık kaldırımda bir kedi
+	var cat := Cat.new()
+	cat.setup([Vector3(3.0, 0.0, -2.6), Vector3(5.0, 0.0, -2.6)])
+	game.add_child(cat)
+	await _wait_sec(0.3)
+	game.hud.visible = false
+	game.touch.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	add_child(cam)
+	cam.make_current()
+	cat.squash()
+	var waited := 0
+	for t: float in [0.06, 0.25, 0.55, 0.9]:
+		# Oyun karesiyle bekle (sanal ekranda gerçek saat oyun zamanından hızlı akar)
+		var target := int(t * 60.0)
+		while waited < target:
+			await get_tree().physics_frame
+			waited += 1
+		cam.global_position = cat.global_position + Vector3(0.9, 0.75, -1.3)
+		cam.look_at(cat.global_position + Vector3(0, 0.25, 0))
+		await _snap("cat_%.2f" % t)
+	cam.queue_free()
 	game.queue_free()
 	await _wait(5)
 

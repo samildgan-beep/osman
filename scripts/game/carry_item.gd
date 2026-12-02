@@ -250,7 +250,8 @@ func _on_collision(col: KinematicCollision3D, vel: Vector3, delta: float, floor_
 	var collider := col.get_collider()
 	var is_obstacle := false
 	if collider != null and collider.has_method("on_bumped"):
-		collider.call("on_bumped")
+		# Çarpma hızı ve üstten bastırma (normal yukarı: eşya kedinin üstünde)
+		collider.call("on_bumped", maxf(0.0, -vel.dot(nrm)), nrm.y > 0.6)
 		is_obstacle = true
 	if floor_exempt and nrm.y > FLOOR_NORMAL_Y:
 		return
@@ -398,7 +399,8 @@ func _process_free(delta: float) -> void:
 		var impact := maxf(0.0, -_fall_velocity.dot(nrm))
 		var collider := col.get_collider()
 		if collider != null and collider.has_method("on_bumped"):
-			collider.call("on_bumped")
+			# Eşya kedinin üstüne düştü
+			collider.call("on_bumped", impact, nrm.y > 0.5)
 		if impact > Config.IMPACT_THRESHOLD and grace <= 0.0:
 			var face := _face_at(col.get_position())
 			var dmg := DamageModel.impact_damage(impact, float(data.get("fragility", 1.0)), DamageModel.face_multiplier(data, face)) * Config.DROP_DAMAGE_MULT

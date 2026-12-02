@@ -187,6 +187,7 @@ func _locomotion(delta: float) -> void:
 		velocity.y = minf(velocity.y, 0.0)
 	else:
 		velocity.y = maxf(velocity.y - Config.GRAVITY * delta, -20.0)
+	var pre_vel := Vector3(velocity.x, 0.0, velocity.z)   # çarpışmadan önceki hız (kediye çarpma)
 	move_and_slide()
 	_speed_now = Vector3(velocity.x, 0.0, velocity.z).length()
 	moving = _speed_now > 0.2
@@ -196,7 +197,8 @@ func _locomotion(delta: float) -> void:
 		var c := get_slide_collision(i)
 		var col := c.get_collider()
 		if col != null and col.has_method("on_bumped"):
-			col.call("on_bumped")
+			# Çarpma hızı: kediye doğru giden hız bileşeni (hızla çarpılırsa kedi ezilir)
+			col.call("on_bumped", maxf(0.0, -pre_vel.dot(c.get_normal())), false)
 
 	# Adım sesi
 	if moving and is_on_floor():
@@ -331,7 +333,11 @@ func _animate(delta: float) -> void:
 	else:
 		visual.set_grips(Vector3.ZERO, Vector3.ZERO, false)
 	visual.update_anim(delta, {
-		"speed": maxf(_speed_now, _turn_input * 0.9) if not frozen else 0.0,
+		"speed": _speed_now if not frozen else 0.0,
+		"turn": _turn_input if not frozen else 0.0,
+		"stairs": on_stairs and moving,
+		"weight": level_item.get_weight() if holding and level_item != null else 0.0,
+		"lever": carry.leverage() if holding else 1.0,
 		"holding": holding,
 		"back": holding and level_item != null and level_item.is_back_carry(),
 		"resting": resting and not holding,

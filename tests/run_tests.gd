@@ -25,6 +25,8 @@ func _ready() -> void:
 	await _test_home_speed()
 	await _test_first_person()
 	await _test_leverage()
+	await _test_cat_squash()
+	await _test_gait()
 	await _test_stair_entry()
 	await _test_entrance_pass()
 	await _test_factory_gate()
@@ -606,6 +608,135 @@ func _test_factory_gate() -> void:
 	await get_tree().process_frame
 
 
+## Kedi: hafif değmede yalnızca kaçar; hızla çarpılınca ya da üstüne bastırılınca ezilir
+## (ses, yassılaşma, yıldızlar, bağırış), sonra eski haline döner ve kaçar.
+func _test_cat_squash() -> void:
+	section("Kedi ezilmesi")
+	var holder := Node3D.new()
+	add_child(holder)
+	var cat := Cat.new()
+	cat.setup([Vector3(0, 0, 0), Vector3(2, 0, 0)])
+	holder.add_child(cat)
+	var got := [0]
+	cat.squashed.connect(func() -> void: got[0] += 1)
+	await get_tree().physics_frame
+	cat.on_bumped(0.3, false)
+	check(cat.squash_count == 0 and not cat.is_squashed(), "yavaş değme ezmez (kedi kaçar)")
+	cat.on_bumped(1.4, false)
+	check(cat.squash_count == 1 and got[0] == 1 and cat.is_squashed(), "hızla çarpınca kedi ezilir")
+	for i in 12:
+		await get_tree().physics_frame
+	var vis := cat.get_child(1) as Node3D
+	for c in cat.get_children():
+		if c is Node3D and not (c is CollisionShape3D) and c.get_child_count() > 3:
+			vis = c
+			break
+	check(vis.scale.y < 0.5 and vis.scale.x > 1.2, "kedi yassılaşır (%.2f)" % vis.scale.y)
+	var labels := 0
+	var fur := 0
+	for c in holder.get_children():
+		if c is Label3D:
+			labels += 1
+		elif c is MeshInstance3D:
+			fur += 1
+	check(labels == 1, "bağırış yazısı çıkar")
+	check(fur >= 10, "tüyler saçılır (%d)" % fur)
+	var stars := 0
+	for c in cat.get_children():
+		if c is Node3D and c.get_child_count() == 4 and c.get_child(0) is MeshInstance3D and (c.get_child(0) as MeshInstance3D).mesh is PrismMesh:
+			stars += 1
+	check(stars == 1, "başında yıldızlar döner")
+	cat.on_bumped(2.0, false)
+	check(cat.squash_count == 1, "art arda ezilmez (bekleme süresi)")
+	for i in 70:
+		await get_tree().physics_frame
+	check(not cat.is_squashed() and absf(vis.scale.y - 1.0) < 0.05, "kedi eski haline döner")
+	for i in 130:
+		await get_tree().physics_frame
+	cat.on_bumped(0.3, true)
+	check(cat.squash_count == 2, "üstüne bastırılınca (eşya) ezilir")
+	holder.queue_free()
+	await get_tree().process_frame
+	# Oyun içinde: koli kaldırımdaki kedinin üstüne düşer
+	var game := Game.new()
+	game.setup(1)
+	add_child(game)
+	var gcat := Cat.new()
+	gcat.setup([Vector3(3.0, 0.0, -2.6), Vector3(5.0, 0.0, -2.6)])
+	game.add_child(gcat)
+	for i in 10:
+		await get_tree().physics_frame
+	gcat._pause = 100.0                        # kedi yerinde dursun
+	game.item.global_transform = Transform3D(Basis(), gcat.global_position + Vector3(0, 1.3, 0))
+	game.item.drop(Vector3.ZERO)
+	for i in 90:
+		await get_tree().physics_frame
+		if gcat.squash_count > 0:
+			break
+	check(gcat.squash_count >= 1, "eşya üstüne düşünce kedi ezilir")
+	game.queue_free()
+	await get_tree().process_frame
+
+
+## Yürüyüş gerçekçiliği: kalça çift destekte en alçak, kollar bacaklara zıt, salınan dizi bükük,
+## önde ağır yükte gövde geriye, sırtta yükte öne; yükle adım kısalır; dururken nefes alır.
+func _test_gait() -> void:
+	section("Yürüyüş animasyonu")
+	var v := PlayerVisual.new()
+	add_child(v)
+	await get_tree().process_frame
+	var walk := {"speed": 1.5, "holding": false}
+	for i in 60:
+		v.update_anim(1.0 / 60.0, walk)
+	# Fazı elle kur ve ölç
+	var probe := func(ph: float, st: Dictionary) -> void:
+		v._phase = ph
+		v.update_anim(0.0001, st)
+	probe.call(0.0, walk)            # orta duruş (sol bacak salınımda, dikey)
+	var y_mid: float = v._hips.position.y
+	var knee_swing: float = -v._knee_l.rotation.x
+	var knee_stance: float = -v._knee_r.rotation.x
+	probe.call(PI * 0.5, walk)       # çift destek (sol önde, sağ arkada)
+	var y_double: float = v._hips.position.y
+	var thigh_l: float = v._hip_l.rotation.x
+	var arm_l: float = v._sh_l.rotation.x
+	var arm_r: float = v._sh_r.rotation.x
+	check(y_double < y_mid - 0.01, "kalça adımlar arasında (çift destek) en alçakta")
+	check(knee_swing > knee_stance + 0.4, "salınan bacağın dizi bükülür")
+	check(thigh_l > 0.2 and arm_l < 0.0 and arm_r > 0.0, "kollar bacaklara zıt sallanır")
+	# Önde ağır yük: geriye yaslan; sırtta: öne eğil
+	for i in 120:
+		v.update_anim(1.0 / 60.0, {"speed": 0.8, "holding": true, "weight": 62.0})
+	check(v._lean > 0.05, "önde ağır yükte gövde dengeyi korumak için geriye yaslanır (%.2f)" % v._lean)
+	for i in 120:
+		v.update_anim(1.0 / 60.0, {"speed": 0.8, "holding": true, "back": true, "weight": 58.0})
+	check(v._lean < -0.25, "sırtta yükte öne eğilir (%.2f)" % v._lean)
+	# Yükle adım kısalır: aynı hızda faz daha hızlı ilerler (daha sık, kısa adım)
+	# (faz −π..π aralığında sarılır: sarılmayacak kadar kısa ölç)
+	v._phase = -3.0
+	for i in 10:
+		v.update_anim(1.0 / 60.0, {"speed": 1.0, "holding": false})
+	var free_ph: float = v._phase + 3.0
+	v._phase = -3.0
+	for i in 10:
+		v.update_anim(1.0 / 60.0, {"speed": 1.0, "holding": true, "weight": 62.0})
+	check(v._phase + 3.0 > free_ph * 1.15, "ağır yükte adımlar kısalır (daha sık)")
+	# Dururken nefes: gövde hafifçe hareket eder
+	var rx := []
+	for i in 180:
+		v.update_anim(1.0 / 60.0, {"speed": 0.0, "holding": false})
+		rx.append(v._torso.rotation.x)
+	check(rx.max() - rx.min() > 0.01, "dururken nefes alır")
+	# Yerinde dönerken küçük adımlar
+	var knees := []
+	for i in 90:
+		v.update_anim(1.0 / 60.0, {"speed": 0.0, "turn": 1.0, "holding": false})
+		knees.append(-v._knee_l.rotation.x)
+	check(knees.max() - knees.min() > 0.15, "yerinde dönerken adım atar")
+	v.queue_free()
+	await get_tree().process_frame
+
+
 ## Kaldıraç: eşya ucundan (gövdeden uzakta) tutulunca dayanıklılık daha hızlı biter, çubuk uyarır.
 func _test_leverage() -> void:
 	section("Kaldıraç (ucundan tutma)")
@@ -807,7 +938,7 @@ func _test_audio() -> void:
 	var t0 := Time.get_ticks_msec()
 	while not AudioManager._music_ready and Time.get_ticks_msec() - t0 < 30000:
 		await get_tree().process_frame
-	for nm: String in ["step0", "thud", "bump", "crack", "shatter", "scrape", "success", "music"]:
+	for nm: String in ["step0", "thud", "bump", "crack", "shatter", "scrape", "success", "yowl", "squish", "meow", "music"]:
 		check(AudioManager._streams.has(nm), "ses üretildi: " + nm)
 	var m = AudioManager._streams.get("music")
 	check(m is AudioStream and m.get_length() > 10.0, "müzik döngüsü 10 saniyeden uzun")

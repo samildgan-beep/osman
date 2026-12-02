@@ -165,10 +165,14 @@ func leverage() -> float:
 
 func _local_hold() -> Dictionary:
 	var hb := hold_basis.orthonormalized()
+	if item.is_back_carry():
+		# Sırttaki yük taşıyıcıyla birlikte öne yatar (taşıyıcı öne eğilir, yük sırta yaslanır)
+		hb = Basis(Vector3.RIGHT, -Config.BACK_CARRY_TILT) * hb
 	var ext := DamageModel.rotated_half_extents(hb, item.half)
 	var local := Vector3.ZERO
 	if item.is_back_carry():
-		local.z = ext.z + Config.PLAYER_RADIUS + 0.06
+		# Yük sırta yaslı: görünen gövdenin hemen arkasında (eşya ile oyuncu birbirine çarpmaz)
+		local.z = ext.z + Config.BACK_CARRY_GAP
 		local.y = maxf(1.05, ext.y + 0.25) + lift
 	else:
 		local.z = -(ext.z + Config.PLAYER_RADIUS + Config.HOLD_GAP)
@@ -292,10 +296,11 @@ func grip_points() -> Array:
 	var ext := DamageModel.rotated_half_extents((pb.inverse() * item.global_basis).orthonormalized(), item.half)
 	if item.is_back_carry():
 		# Sırttaki eşya oyuncunun arkasında: yakın yüz oyuncuya (ileri) bakar
+		# Eller omuz hizasında geriye uzanır, yükü askı tutar gibi kavrar (dirsekler önde)
 		var near := c + fwd * ext.z
-		var y := player.global_position.y + 1.55
+		var y := minf(player.global_position.y + 1.45, c.y + ext.y - 0.05)
 		var p := Vector3(near.x, y, near.z)
-		return [p - right * 0.2, p + right * 0.2]
+		return [p - right * 0.17, p + right * 0.17]
 	var w := ext.x
 	if w <= 0.34:
 		# Yanlardan kavra (oyuncuya biraz yakın)

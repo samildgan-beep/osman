@@ -150,6 +150,9 @@ func _spawn_player() -> void:
 	player.prompt_changed.connect(func(t: String, e: bool): touch.set_interact(t, e))
 	player.picked_up.connect(_on_holding_changed)
 	player.crushed.connect(_on_player_crushed)
+	for o in info.get("obstacles", []):
+		if o is Cat:
+			(o as Cat).squashed.connect(_on_cat_squashed)
 	player.put_down.connect(_on_holding_changed)
 	player.exhausted.connect(func():
 		hud.center_message("Out of stamina!", 1.6, UITheme.BAD)
@@ -588,6 +591,15 @@ func _on_item_destroyed() -> void:
 	item.set_physics_process(false)
 	if npc != null:
 		npc.sad()
+
+
+var _cat_hint_shown := false
+## Kedi ezildi: kamera hafif sarsılır, ilk seferde uyarı.
+func _on_cat_squashed() -> void:
+	cam.shake(0.35)
+	if not _cat_hint_shown:
+		_cat_hint_shown = true
+		hud.hint("Poor kitty! Slow down near the cat.", 2.5)
 
 
 ## Ağır eşyayla güç bitti: taşıyıcı sırtüstü düşer, eşya üstüne yığılır (komik başarısızlık).
