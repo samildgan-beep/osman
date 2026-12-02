@@ -2,6 +2,8 @@ class_name Homeowner
 extends StaticBody3D
 ## Ev sahibi: dairede bekler, taşıyıcıya döner, el sallar, eşya çarpınca endişelenir,
 ## teslimde zıplayıp sevinir ve teşekkür eder. Tüm konuşmalar İngilizce.
+## Ev sahipleri kadındır (WomanVisual, Blender modeli); her bölümde farklı bir kişi.
+## Fabrikada baretli ustabaşı. Model yüklenemezse eski basit modele döner.
 
 const OUTFITS := [
 	{"body": Color("ff6b6b"), "legs": Color("3a5a99"), "hat": Color("5a3825"), "hair": true},
@@ -13,6 +15,8 @@ const OUTFITS := [
 
 var player: Node3D
 var item_name := "stuff"
+var level_id := 1
+var factory := false
 var _visual: PlayerVisual
 var _bubble: Label3D
 var _bubble_time := 0.0
@@ -26,7 +30,9 @@ var _spin := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(pos: Vector3, yaw: float, p_player: Node3D, p_item_name: String, seed_v: int) -> void:
+func setup(pos: Vector3, yaw: float, p_player: Node3D, p_item_name: String, seed_v: int, p_level_id: int = 1, p_factory: bool = false) -> void:
+	level_id = p_level_id
+	factory = p_factory
 	position = pos
 	_yaw = yaw
 	_home_yaw = yaw
@@ -46,9 +52,13 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, 0.85, 0)
 	add_child(cs)
-	_visual = PlayerVisual.new()
-	add_child(_visual)
-	_visual.apply_outfit(OUTFITS[_rng.randi() % OUTFITS.size()])
+	if WomanVisual.available():
+		_visual = WomanVisual.new(WomanVisual.preset_for(level_id, factory))
+		add_child(_visual)
+	else:
+		_visual = PlayerVisual.new()
+		add_child(_visual)
+		_visual.apply_outfit(OUTFITS[_rng.randi() % OUTFITS.size()])
 	_bubble = Label3D.new()
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_bubble.font_size = 60

@@ -50,7 +50,38 @@ var _amp := 0.0          # yumuşatılmış yürüyüş genliği (0 duruş … 1
 var _breath := 0.0
 
 
+## Yürüyüş karakteri (alt sınıflar değiştirir): kalça salınımı, kamburluk, dururken kol duruşu
+var hip_sway := 1.0
+var stoop := 0.0
+var idle_arms := ""      # "", "clasped" (önde birleşik), "hips" (belde), "crossed" (kavuşturulmuş)
+var shoulder_half := 0.2
+
+
 func _ready() -> void:
+	_make_materials()
+	_build_rig()
+	_build_meshes()
+	_after_build()
+
+
+## İskelet: kalça → (kalça eklemi → diz → ayak bileği) ×2, kalça → gövde → (baş, omuz → dirsek ×2).
+func _build_rig() -> void:
+	_hips = _node(self, Vector3(0, HIP_Y, 0))
+	_hip_l = _node(_hips, Vector3(-0.095, -0.01, 0))
+	_hip_r = _node(_hips, Vector3(0.095, -0.01, 0))
+	_knee_l = _node(_hip_l, Vector3(0, -L_THIGH, 0))
+	_knee_r = _node(_hip_r, Vector3(0, -L_THIGH, 0))
+	_ankle_l = _node(_knee_l, Vector3(0, -L_SHIN, 0))
+	_ankle_r = _node(_knee_r, Vector3(0, -L_SHIN, 0))
+	_torso = _node(_hips, Vector3(0, 0.0, 0))
+	_head = _node(_torso, Vector3(0, 0.63, 0))
+	_sh_l = _node(_torso, Vector3(-shoulder_half, 0.5, 0.0))
+	_sh_r = _node(_torso, Vector3(shoulder_half, 0.5, 0.0))
+	_el_l = _node(_sh_l, Vector3(0, -L_UPPER, 0))
+	_el_r = _node(_sh_r, Vector3(0, -L_UPPER, 0))
+
+
+func _make_materials() -> void:
 	_mats.body = _mat(Color.BLUE, 0.85)
 	_mats.legs = _mat(Color.DARK_GRAY, 0.9)
 	_mats.hat = _mat(Color.YELLOW, 0.7)
@@ -71,31 +102,28 @@ func _ready() -> void:
 	_mats.buckle.metallic = 0.8
 	_mats.logo = _mat(Color("ff8c1a"), 0.7)
 
+
+func _after_build() -> void:
+	apply_outfit(GameState.get_outfit_data())
+
+
+## Taşıyıcı adamın gövde parçaları (basit şekillerden).
+func _build_meshes() -> void:
 	# --- Kalça (pelvis) ve bacaklar
-	_hips = _node(self, Vector3(0, HIP_Y, 0))
 	_capsule(_hips, 0.14, 0.38, Vector3(0, 0.02, 0), "legs", Vector3(0, 0, PI * 0.5), Vector3(1.0, 1.0, 0.8))
 	_capsule(_hips, 0.135, 0.36, Vector3(0, 0.09, 0), "belt", Vector3(0, 0, PI * 0.5), Vector3(0.35, 1.0, 0.85))
 	_box(_hips, Vector3(0.07, 0.05, 0.02), Vector3(0, 0.09, -0.118), "buckle")
-	_hip_l = _node(_hips, Vector3(-0.095, -0.01, 0))
-	_hip_r = _node(_hips, Vector3(0.095, -0.01, 0))
 	for hip: Node3D in [_hip_l, _hip_r]:
 		_capsule(hip, 0.078, L_THIGH + 0.08, Vector3(0, -L_THIGH * 0.5, 0), "legs")
-		var knee := _node(hip, Vector3(0, -L_THIGH, 0))
+		var knee: Node3D = _knee_l if hip == _hip_l else _knee_r
 		_capsule(knee, 0.064, L_SHIN + 0.06, Vector3(0, -L_SHIN * 0.5, 0.005), "legs")
 		# Ayak bileği + bot: konç + burun + taban (bilek, ayağı yere paralel tutar)
-		var ankle := _node(knee, Vector3(0, -L_SHIN, 0))
+		var ankle: Node3D = _ankle_l if hip == _hip_l else _ankle_r
 		_capsule(ankle, 0.062, 0.16, Vector3(0, 0.02, 0.0), "boot")
 		_capsule(ankle, 0.058, 0.24, Vector3(0, -0.025, -0.06), "boot", Vector3(PI * 0.5, 0, 0), Vector3(1.05, 1.0, 0.75))
 		_box(ankle, Vector3(0.115, 0.025, 0.27), Vector3(0, -0.07, -0.055), "sole")
-		if hip == _hip_l:
-			_knee_l = knee
-			_ankle_l = ankle
-		else:
-			_knee_r = knee
-			_ankle_r = ankle
 
 	# --- Gövde: karın, göğüs (daralan), yaka, logo, cep
-	_torso = _node(_hips, Vector3(0, 0.0, 0))
 	_capsule(_torso, 0.135, 0.34, Vector3(0, 0.2, 0), "body", Vector3.ZERO, Vector3(1.15, 1.0, 0.82))
 	_capsule(_torso, 0.165, 0.38, Vector3(0, 0.38, 0), "body", Vector3.ZERO, Vector3(1.28, 1.0, 0.8))
 	_capsule(_torso, 0.06, 0.38, Vector3(0, 0.5, 0.0), "body", Vector3(0, 0, PI * 0.5), Vector3(1.0, 1.0, 1.3))
@@ -107,7 +135,6 @@ func _ready() -> void:
 
 	# --- Boyun ve kafa
 	_neck = _capsule(_torso, 0.052, 0.14, Vector3(0, 0.6, 0.005), "skin")
-	_head = _node(_torso, Vector3(0, 0.63, 0))
 	var skull := _sphere(_head, 0.11, Vector3(0, 0.12, 0.0), "skin", Vector3(0.92, 1.08, 1.0))
 	skull.name = "Skull"
 	_sphere(_head, 0.075, Vector3(0, 0.05, -0.035), "skin", Vector3(1.0, 0.85, 1.0))      # çene
@@ -132,23 +159,16 @@ func _ready() -> void:
 	_hair_parts.append(_sphere(_head, 0.09, Vector3(0, 0.12, 0.05), "hat", Vector3(1.15, 0.9, 0.85)))
 
 	# --- Kollar: omuz → üst kol (kısa kollu gömlek) → dirsek → ön kol → el
-	_sh_l = _node(_torso, Vector3(-0.2, 0.5, 0.0))
-	_sh_r = _node(_torso, Vector3(0.2, 0.5, 0.0))
 	for sh: Node3D in [_sh_l, _sh_r]:
 		_sphere(sh, 0.068, Vector3(0, -0.01, 0), "body")                                   # omuz başı
 		_capsule(sh, 0.056, L_UPPER + 0.06, Vector3(0, -L_UPPER * 0.5, 0), "body")
-		var el := _node(sh, Vector3(0, -L_UPPER, 0))
+		var el: Node3D = _el_l if sh == _sh_l else _el_r
 		_capsule(el, 0.045, 0.27, Vector3(0, -0.12, 0), "skin")
 		# El (eldiven/çıplak): avuç + başparmak
 		var palm := _capsule(el, 0.034, 0.11, Vector3(0, -L_LOWER + 0.03, 0), "glove", Vector3.ZERO, Vector3(1.1, 1.0, 0.62))
 		var thumb := _capsule(el, 0.014, 0.055, Vector3(0.0, -L_LOWER + 0.06, -0.03), "glove", Vector3(0.6, 0, 0))
 		_glove_parts.append(palm)
 		_glove_parts.append(thumb)
-		if sh == _sh_l:
-			_el_l = el
-		else:
-			_el_r = el
-	apply_outfit(GameState.get_outfit_data())
 
 
 # ================================================================ yapım yardımcıları
@@ -281,18 +301,19 @@ func update_anim(delta: float, st: Dictionary) -> void:
 		lean_target -= 0.1
 	if holding:
 		lean_target -= 0.5 * _fatigue                             # yorgunlukla yavaş yavaş eğilir
+	lean_target -= stoop                                          # yaşlılarda hafif kamburluk
 	if resting:
 		lean_target = -0.5
 	_lean = lerpf(_lean, lean_target, k)
 	_crouch = lerpf(_crouch, 0.2 if resting else (0.05 * load + 0.12 * _fatigue if holding else 0.0), k)
 
 	# --- Kalça: dikey iniş-çıkış (çift destekte en alçak), yana kayma, düşme, dönme
-	var waddle := 1.0 + 1.2 * load
+	var waddle := (1.0 + 1.2 * load) * hip_sway
 	var idle := 1.0 - amp
 	var bob := -0.032 * amp * absf(sin(ph)) * (1.0 + 0.4 * load)
-	var shift := 0.028 * amp * cos(ph) * waddle + 0.018 * idle * sin(_t * 0.55)   # dururken ağırlık değiştirir
+	var shift := 0.028 * amp * cos(ph) * waddle + 0.018 * idle * hip_sway * sin(_t * 0.55)   # dururken ağırlık değiştirir
 	_hips.position = Vector3(shift, HIP_Y - _crouch + bob, 0.0)
-	var roll := 0.05 * amp * cos(ph) * waddle + 0.02 * idle * sin(_t * 0.55)
+	var roll := 0.05 * amp * cos(ph) * waddle + 0.02 * idle * hip_sway * sin(_t * 0.55)
 	_hips.rotation = Vector3(0.0, -0.11 * amp * sin(ph), roll)
 
 	# --- Göğüs: kalçaya ters döner (kollar kilitliyken az), ters yatar, nefes alır
@@ -349,6 +370,8 @@ func update_anim(delta: float, st: Dictionary) -> void:
 		var hang := 0.06 + 0.02 * sin(_breath)                    # dururken kollar hafifçe önde, nefesle
 		_set_arm(_sh_l, _el_l, Vector3(al + hang * idle, 0, 0.07 + 0.03 * amp), 0.12 + 0.18 * amp + maxf(0.0, al) * 0.7)
 		_set_arm(_sh_r, _el_r, Vector3(ar + hang * idle, 0, -0.07 - 0.03 * amp), 0.12 + 0.18 * amp + maxf(0.0, ar) * 0.7)
+		if idle_arms != "" and amp < 0.2:
+			_idle_arm_pose()
 
 	# --- Baş: bakışı sabit tutar (gövdenin dönüşünü ve eğilmesini kısmen geri alır)
 	var head_x := -_lean * 0.55 - breath * 0.6
@@ -397,6 +420,24 @@ func update_anim(delta: float, st: Dictionary) -> void:
 		_ik(_sh_r, _el_r, top + Vector3(0.07, 0, 0), 1.0)
 		_head.rotation = Vector3(-0.35, 0, 0)
 		_torso.rotation = Vector3(-0.2, 0, 0)
+
+
+## Dururken kol duruşu (ev sahipleri): eller önde birleşik, belde ya da kollar kavuşturulmuş.
+## Hedefler gövde uzayında; nefesle hafifçe oynar.
+func _idle_arm_pose() -> void:
+	var b := sin(_breath) * 0.004
+	match idle_arms:
+		"clasped":
+			_ik(_sh_l, _el_l, Vector3(-0.02, 0.1 + b, -0.15), -1.0)
+			_ik(_sh_r, _el_r, Vector3(0.02, 0.1 + b, -0.155), 1.0)
+		"hips":
+			# Eller bel yanlarında, dirsekler dışarıda
+			_ik(_sh_l, _el_l, Vector3(-0.135, 0.12 + b, -0.03), -1.0, Vector3(-1.0, -0.1, 0.45))
+			_ik(_sh_r, _el_r, Vector3(0.135, 0.12 + b, -0.03), 1.0, Vector3(1.0, -0.1, 0.45))
+		"crossed":
+			# Kollar göğsün altında kavuşturulmuş: el karşı kolun dirseğine
+			_ik(_sh_l, _el_l, Vector3(0.1, 0.27 + b, -0.16), -1.0, Vector3(-0.6, -1.0, -0.4))
+			_ik(_sh_r, _el_r, Vector3(-0.1, 0.3 + b, -0.175), 1.0, Vector3(0.6, -1.0, -0.4))
 
 
 ## Tek bacak: uyluk salınımı, diz (salınımda bükülür, topuk basışından sonra yaylanır),

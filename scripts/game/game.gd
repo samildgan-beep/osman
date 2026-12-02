@@ -178,7 +178,7 @@ func _spawn_item() -> void:
 func _spawn_npc() -> void:
 	npc = Homeowner.new()
 	npc.name = "Homeowner"
-	npc.setup(info.npc_pos, float(info.npc_yaw), player, str(item_data.name), level_id * 31)
+	npc.setup(info.npc_pos, float(info.npc_yaw), player, str(item_data.name), level_id * 31, level_id, str(level.building) == "factory")
 	add_child(npc)
 
 

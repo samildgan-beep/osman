@@ -27,6 +27,7 @@ func _ready() -> void:
 	await _test_leverage()
 	await _test_cat_squash()
 	await _test_gait()
+	await _test_women()
 	await _test_stair_entry()
 	await _test_entrance_pass()
 	await _test_factory_gate()
@@ -676,6 +677,58 @@ func _test_cat_squash() -> void:
 	check(gcat.squash_count >= 1, "eşya üstüne düşünce kedi ezilir")
 	game.queue_free()
 	await get_tree().process_frame
+
+
+## Ev sahipleri kadın: Blender modeli yüklenir, her kişi kendi parçalarıyla kurulur,
+## bölümler farklı kadınlar gösterir, fabrikada baretli ustabaşı.
+func _test_women() -> void:
+	section("Ev sahibi kadınlar")
+	check(WomanVisual.available(), "Blender modeli (models/women.glb) yükleniyor")
+	var need := ["head", "nose", "lips", "ears", "neck", "hand", "forearm", "upper_arm", "foot", "skirt",
+		"skirt_long", "hair_long", "hair_bob", "hair_curly", "scarf", "glasses", "hardhat", "vest"]
+	for k in ["slim", "avg", "curvy", "plump"]:
+		need.append_array(["torso_" + k, "pelvis_" + k, "thigh_" + k, "shin_" + k, "apron_bib_" + k])
+	var missing := []
+	for nm in need:
+		if not WomanVisual.meshes().has(nm):
+			missing.append(nm)
+	check(missing.is_empty(), "tüm parçalar var %s" % str(missing))
+	var all: Array = WomanVisual.PRESETS.duplicate()
+	all.append(WomanVisual.FOREMAN)
+	var styles := {}
+	var bodies := {}
+	var skins := {}
+	for p: Dictionary in all:
+		var w := WomanVisual.new(p)
+		add_child(w)
+		var parts := 0
+		for c in w.find_children("*", "MeshInstance3D", true, false):
+			parts += 1
+		check(parts >= 30 and w.find_child("head", true, false) != null, "%s: model kuruldu (%d parça)" % [p.name, parts])
+		for i in 5:
+			w.update_anim(1.0 / 60.0, {"speed": 0.0, "wave": i > 2})
+		styles[p.hair] = true
+		bodies[p.body] = true
+		skins[p.skin] = true
+		w.queue_free()
+	check(styles.size() >= 6 and bodies.size() == 4 and skins.size() >= 8, "çeşitli: %d saç modeli, %d vücut tipi, %d ten rengi" % [styles.size(), bodies.size(), skins.size()])
+	await get_tree().process_frame
+	# Oyunda: ev sahibi kadın, bölümler farklı kişiler; fabrikada ustabaşı
+	var seen := {}
+	for lid in [1, 2, 3, 16]:
+		var game := Game.new()
+		game.setup(lid)
+		add_child(game)
+		await get_tree().process_frame
+		var v = game.npc._visual
+		check(v is WomanVisual, "bölüm %d: ev sahibi kadın" % lid)
+		if v is WomanVisual:
+			seen[(v as WomanVisual).preset.name] = true
+			if lid == 16:
+				check((v as WomanVisual).find_child("hardhat", true, false) != null, "fabrikada baretli ustabaşı")
+		game.queue_free()
+		await get_tree().process_frame
+	check(seen.size() == 4, "bölümlerde farklı kadınlar (%d)" % seen.size())
 
 
 ## Yürüyüş gerçekçiliği: kalça çift destekte en alçak, kollar bacaklara zıt, salınan dizi bükük,

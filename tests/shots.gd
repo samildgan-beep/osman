@@ -9,15 +9,7 @@ func _ready() -> void:
 	if args.size() > 0:
 		out = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
-	await _menu_shots()
-	await _follow_shots(1, "f1")
-	await _strain_shots()
-	await _gait_shots(1, "g_free", false)
-	await _gait_shots(13, "g_washer", true)
-	await _gait_shots(15, "g_fridge", true)
-	await _cat_shots()
-	for fid in [16, 17, 18, 19, 20]:
-		await _factory_shots(fid, "fa%d" % fid)
+	await _women_shots()
 	get_tree().quit()
 
 
@@ -315,6 +307,52 @@ func _cat_shots() -> void:
 		cam.global_position = cat.global_position + Vector3(0.9, 0.75, -1.3)
 		cam.look_at(cat.global_position + Vector3(0, 0.25, 0))
 		await _snap("cat_%.2f" % t)
+	cam.queue_free()
+	game.queue_free()
+	await _wait(5)
+
+
+## Ev sahibi kadınlar: hepsi yan yana (önden, yarı yandan) ve yüzler yakından.
+func _women_shots() -> void:
+	var game := Game.new()
+	game.setup(1)
+	add_child(game)
+	await _wait_sec(0.6)
+	game.hud.visible = false
+	game.touch.visible = false
+	var all: Array = WomanVisual.PRESETS.duplicate()
+	all.append(WomanVisual.FOREMAN)
+	var ws: Array = []
+	var base := Vector3(14.0, -0.09, 8.0)
+	for i in all.size():
+		var w := WomanVisual.new(all[i])
+		game.add_child(w)
+		w.global_position = base + Vector3((i - (all.size() - 1) * 0.5) * 0.75, 0, 0)
+		ws.append(w)
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.make_current()
+	for f in 90:
+		for w: WomanVisual in ws:
+			w.update_anim(1.0 / 60.0, {"speed": 0.0})
+		await get_tree().process_frame
+	cam.fov = 40.0
+	cam.global_position = base + Vector3(0, 1.0, -11.5)
+	cam.look_at(base + Vector3(0, 0.95, 0))
+	await _wait(3)
+	await _snap("women_front")
+	cam.global_position = base + Vector3(5.0, 1.3, -6.0)
+	cam.look_at(base + Vector3(0.8, 0.9, 0))
+	await _wait(3)
+	await _snap("women_34")
+	cam.fov = 30.0
+	for i in ws.size():
+		var w: WomanVisual = ws[i]
+		var hp := w.global_position + Vector3(0, 1.62 * w.scale.y, 0)
+		cam.global_position = hp + Vector3(0.18, 0.04, -0.75)
+		cam.look_at(hp)
+		await _wait(2)
+		await _snap("face_%02d" % i)
 	cam.queue_free()
 	game.queue_free()
 	await _wait(5)

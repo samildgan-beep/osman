@@ -76,6 +76,12 @@ Masaüstünde fare ile dokunmatik taklit edilir (sol tık = parmak). Klavye kıs
   Koridorda lambri, kilim yolluk, portmanto, ayna, diafon, sigorta kutusu, nazar boncuğu; odada avize, klima, kalorifer, saat, tablolar, konsol
 - **Kurye aracı:** küçük eşyalarda girişte kurye motosikleti; büyük eşyalarda yol kenarında arka kapıları açık, içi kolili şirin bir kamyonet
 - **Ev sahibi:** kapıda/odada bekler, yaklaşınca el sallar ("Hi! Over here, please!"), eşya çarpınca endişelenir
+- **Ev sahipleri kadın, her bölümde farklı biri:** Blender'da üretilmiş gerçekçi modeller (`models/women.glb`,
+  `tools/blender/make_women.py` ile yeniden üretilir). Dört vücut tipi (ince, ortalama, kıvrımlı, dolgun),
+  farklı boylar ve ten renkleri, saç modelleri (uzun düz, küt, topuz, at kuyruğu, kıvırcık, kısa, başörtüsü),
+  göz rengi, ruj, kirpik ve kaşlar; elbise, etek, uzun etek, pantolon, kısa/uzun kol, önlük; terlik, babet,
+  topuklu; gözlük, küpe, kolye. Yaşlılar hafif kambur; dururken kimi ellerini önünde birleştirir, kimi belinde
+  tutar, kimi kollarını kavuşturur. Fabrikada baretli, yelekli ustabaşı.
   ("Careful!"), teslimde zıplar, döner, sevinir ve teşekkür eder ("Thank you so much! I'm so happy!") + konfeti
 - **Canlı görsellik:** kodla üretilen dokular (tuğla cephe, mermer basamak, halı yolluk, ahşap parke, fayans,
   duvar kâğıdı), 6 renkli tema, balkonlar, çiçekli pencereler, tenteli dükkânlar, park etmiş arabalar, bulutlar,
