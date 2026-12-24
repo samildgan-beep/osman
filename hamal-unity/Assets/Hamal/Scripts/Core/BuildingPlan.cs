@@ -192,7 +192,7 @@ namespace Hamal.Core
             Skin(false, 0, D, Ax1 - .008f, Ax1, y, top, c, null);
             // Islak zeminler ve halılar
             V(Ax0, y, b0, Ax1, y + .006f, D, Mat.Tile, C(.86f,.88f,.88f));
-            V(x1 - 1.1f, y, .9f, x1 + 1.1f, y + .012f, f1 - .5f, Mat.Fabric, C(.55f,.2f,.2f)); V(x2 - 1.2f, y, .9f, x2 + 1.2f, y + .012f, f1 - .5f, Mat.Fabric, C(.2f,.3f,.45f));
+            Rug(x1 - 1.1f, y, .9f, x1 + 1.1f, f1 - .5f, C(.42f,.1f,.09f)); Rug(x2 - 1.2f, y, .9f, x2 + 1.2f, f1 - .5f, C(.12f,.18f,.3f));
             // Mutfak tezgâhı, lavabo dolabı: kapıların yanındaki duvarda
             B(MidX - .67f, y, b0 + .1f, MidX - .07f, y + .86f, D - 1.3f, Mat.Enamel, C(.35f,.45f,.42f)); B(MidX - .7f, y + .86f, b0 + .1f, MidX - .07f, y + .9f, D - 1.3f, Mat.Marble, C(.9f,.9f,.88f));
             B(Ax1 - .55f, y, b0 + .5f, Ax1 - .02f, y + .8f, b0 + 1.5f, Mat.Enamel, C(.92f,.92f,.9f));
@@ -247,7 +247,7 @@ namespace Hamal.Core
         {
             B(-40, -.4f, -3.4f, 50, -.0f, -.2f, Mat.Paving, C(.68f,.66f,.62f)); B(-40, -.5f, D + .2f, 50, -.02f, D + 14, Mat.Leaf, C(.36f,.5f,.27f));
             B(-40, -.4f, -.2f, -.2f, 0, D + .2f, Mat.Paving, C(.62f,.6f,.57f)); B(Ax1 + .2f, -.4f, -.2f, 50, 0, D + .2f, Mat.Paving, C(.62f,.6f,.57f));
-            B(-40, -.4f, -15, 50, -.02f, -3.4f, Mat.Asphalt, C(.24f,.24f,.26f)); B(-40, -.4f, -19, 50, 0, -15, Mat.Paving, C(.68f,.66f,.62f));
+            B(-40, -.4f, -15, 50, -.02f, -3.4f, Mat.Asphalt, C(.43f,.425f,.42f)); B(-40, -.4f, -19, 50, 0, -15, Mat.Paving, C(.68f,.66f,.62f));
             for (float x = -38; x < 48; x += 4) V(x, -.02f, -9.3f, x + 2, -.012f, -9.15f, Mat.Enamel, C(.9f,.9f,.85f));
             // Kamyonet
             float a = TruckX - TruckHalfW, b = TruckX + TruckHalfW, z0 = TruckFront, z1 = TruckBack, f = TruckFloor; Color paint = C(.95f,.62f,.12f), dark = C(.08f,.08f,.09f);
@@ -271,7 +271,7 @@ namespace Hamal.Core
             for (int f = 0; f < floors; f++) for (int k = 0; k < 3; k++)
             {
                 float cx = x + w * (k + .5f) / 3; V(cx - .65f, f * 2.9f + .85f, wz, cx + .65f, f * 2.9f + 2.25f, wz + .03f, Mat.Enamel, Color.white);
-                V(cx - .57f, f * 2.9f + .93f, wz + (facePlusZ ? .03f : -.02f), cx + .57f, f * 2.9f + 2.17f, wz + (facePlusZ ? .05f : 0), Mat.Screen, C(.2f,.28f,.34f));
+                V(cx - .57f, f * 2.9f + .93f, wz + (facePlusZ ? .03f : -.02f), cx + .57f, f * 2.9f + 2.17f, wz + (facePlusZ ? .05f : 0), Mat.Screen, C(.2f,.28f,.34f)); if ((int)(cx * 7 + z * 3 + f * 13 + k * 5 + 1000) % 5 < 2) LitWindows.Add(Box.MinMax(cx - .56f, f * 2.9f + .94f, facePlusZ ? wz + .051f : wz - .024f, cx + .56f, f * 2.9f + 2.16f, facePlusZ ? wz + .054f : wz - .021f, Mat.Glow, ((int)(cx * 11 + f * 7 + 1000) % 3 == 0 ? C(.75f,.62f,.42f) : C(.8f,.52f,.26f)) * .55f, Solid.Visual));
                 P(cx - .78f, f * 2.9f + .76f, facePlusZ ? wz : wz - .1f, cx + .78f, f * 2.9f + .85f, facePlusZ ? wz + .13f : wz + .03f, Mat.Concrete, C(.85f,.84f,.8f), Form.Box, .012f); P(cx - .74f, f * 2.9f + 2.25f, facePlusZ ? wz : wz - .04f, cx + .74f, f * 2.9f + 2.37f, facePlusZ ? wz + .07f : wz + .03f, Mat.Plaster, C(.93f,.92f,.87f), Form.Box, .012f); P(cx - .025f, f * 2.9f + .9f, facePlusZ ? wz + .04f : wz - .035f, cx + .025f, f * 2.9f + 2.2f, facePlusZ ? wz + .065f : wz, Mat.Enamel, Color.white);
                 if (k == 1 && f > 0) { float o = facePlusZ ? 1 : -1, zf = facePlusZ ? wz : wz + .03f, q0 = Mathf.Min(zf, zf + o * .85f), q1 = Mathf.Max(zf, zf + o * .85f); P(cx - 1, f * 2.9f - .15f, q0, cx + 1, f * 2.9f, q1, Mat.Concrete, C(.8f,.78f,.74f), Form.Box, .015f); float r = zf + o * .82f; P(cx - 1, f * 2.9f + .88f, r - .025f, cx + 1, f * 2.9f + .93f, r + .025f, Mat.Metal, Iron); for (int b = 0; b <= 14; b++) P(cx - .985f + b * .14f, f * 2.9f, r - .008f, cx - .969f + b * .14f, f * 2.9f + .9f, r + .008f, Mat.Metal, Iron, Form.Box, -1); }
             }

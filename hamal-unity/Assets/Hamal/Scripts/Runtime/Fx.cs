@@ -66,13 +66,20 @@ namespace Hamal
     [RequireComponent(typeof(Camera))]
     public sealed class Post : MonoBehaviour
     {
-        Material m; public float Exposure = 1.05f, Warm = .6f, Strain;
+        Material m; Camera cam; public float Exposure = 1.05f, Warm = .6f, Strain, Ao = .9f; bool ssao;
+        void Start() { cam = GetComponent<Camera>(); ssao = !Application.isMobilePlatform; if (ssao) cam.depthTextureMode |= DepthTextureMode.DepthNormals; }
         void OnRenderImage(RenderTexture src, RenderTexture dst)
         {
             if (!m) { var s = Resources.Load<Shader>("HamalPost"); if (!s || !s.isSupported) { Graphics.Blit(src, dst); return; } m = new Material(s); }
             m.SetFloat("_Exposure", Exposure); m.SetFloat("_Warm", Warm); m.SetFloat("_Strain", Strain); int w = src.width / 2, h = src.height / 2; var a = RenderTexture.GetTemporary(w, h, 0, src.format); a.filterMode = FilterMode.Bilinear; Graphics.Blit(src, a, m, 0);
             for (int i = 0; i < 4; i++) { w = Mathf.Max(1, w / 2); h = Mathf.Max(1, h / 2); var b = RenderTexture.GetTemporary(w, h, 0, src.format); b.filterMode = FilterMode.Bilinear; Graphics.Blit(a, b, m, 1); RenderTexture.ReleaseTemporary(a); a = b; }
-            m.SetTexture("_BloomTex", a); Graphics.Blit(src, dst, m, 2); RenderTexture.ReleaseTemporary(a);
+            RenderTexture o = null; m.SetFloat("_Ao", ssao ? Ao : 0);
+            if (ssao)
+            {
+                var p = cam.projectionMatrix; m.SetMatrix("_Proj", p); m.SetFloat("_Far", cam.farClipPlane); m.SetMatrix("_InvProj", p.inverse); w = src.width / 2; h = src.height / 2; var t = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear); o = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+                t.filterMode = FilterMode.Point; o.filterMode = FilterMode.Bilinear; m.SetTexture("_AoTex", null); Graphics.Blit(t, o, m, 3); Graphics.Blit(o, t, m, 4); Graphics.Blit(t, o); RenderTexture.ReleaseTemporary(t); m.SetTexture("_AoTex", o);
+            }
+            m.SetTexture("_BloomTex", a); Graphics.Blit(src, dst, m, 2); RenderTexture.ReleaseTemporary(a); if (o) RenderTexture.ReleaseTemporary(o);
         }
         void OnDestroy() { if (m) Destroy(m); }
     }

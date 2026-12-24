@@ -87,6 +87,15 @@ namespace Hamal.Core
             foreach (int i in new[] { 0, 1 }) { P(bx - .016f, y + .06f, bz + i * .5f + .004f, bx, y + .77f, bz + i * .5f + .496f, Mat.Enamel, C(.86f,.87f,.85f), Form.Box, .006f); Pc(bx - .025f, y + .62f, bz + .5f + (i * 2 - 1) * .05f, .02f, .02f, .02f, Mat.Metal, BrassC, Form.Ball); } P(Ax1 - .03f, y + 1.15f, bz + .12f, Ax1 - .008f, y + 1.95f, bz + .88f, Mat.Metal, C(.92f,.94f,.95f), Form.Box, .008f); P(Ax1 - .02f, y, b0 + .01f, Ax1 - .0081f, y + 1.2f, bz - .03f, Mat.Tile, C(.7f,.8f,.82f), Form.Box, -1); Pc(Ax1 - .05f, y + 1.3f, bz + 1.4f, .02f, .02f, .5f, Mat.Metal, C(.8f,.82f,.84f), Form.CylZ); P(Ax1 - .065f, y + .75f, bz + 1.22f, Ax1 - .035f, y + 1.31f, bz + 1.58f, Mat.Fabric, C(.8f,.5f,.42f), Form.Box, .012f);
         }
 
+        /// Kilim: iç içe bordürler, baklava göbek, saçak.
+        void Rug(float x0, float y, float z0, float x1, float z1, Color c)
+        {
+            Color cream = C(.84f,.76f,.6f), gold = C(.68f,.45f,.17f), dark = c * .45f; Color[] ring = { c, cream, dark, gold, c }; float[] at = { 0, .1f, .125f, .24f, .262f }; for (int i = 0; i < 5; i++) P(x0 + at[i], y, z0 + at[i], x1 - at[i], y + .008f + i * .0012f, z1 - at[i], Mat.Fabric, ring[i], Form.Box, -1);
+            float mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, h = y + .0136f; int n = Mathf.Max(1, (int)((z1 - z0 - .6f) / .62f)); for (int i = 0; i < n; i++) { float z = mz + (i - (n - 1) / 2f) * .62f; float[] s = { .4f, .33f, .22f, .1f }; Color[] k = { gold, dark, cream, c }; for (int j = 0; j < 4; j++) { Pc(mx, h + j * .001f, z, s[j], .001f, s[j], Mat.Fabric, k[j], Form.Box, -1, 0, 45); foreach (int e in new[] { -1, 1 }) if (j > 0) Pc(mx + e * .56f, h + j * .001f, z, s[j] * .6f, .001f, s[j] * .6f, Mat.Fabric, k[j], Form.Box, -1, 0, 45); } }
+            for (float z = z0 + .11f; z < z1 - .12f; z += .115f) foreach (float x in new[] { x0 + .182f, x1 - .182f }) Pc(x, y + .0114f, z + .03f, .05f, .001f, .05f, Mat.Fabric, gold, Form.Box, -1, 0, 45);
+            for (float x = x0 + .02f; x < x1; x += .04f) foreach (int e in new[] { -1, 1 }) Pc(x, y + .003f, e < 0 ? z0 - .035f : z1 + .035f, .012f, .005f, .08f, Mat.Fabric, cream, Form.Box, -1);
+        }
+
         void Frame(float x, float y, float z, float w, float h, int s, Rng rng)
         {
             Pc(x + s * .012f, y, z, .024f, h, w, Mat.Wood, C(.3f,.19f,.12f), Form.Box, .008f); Pc(x + s * .0225f, y, z, .006f, h - .08f, w - .08f, Mat.Cardboard, C(.95f,.93f,.87f), Form.Box, -1); float a = h - .2f, b = w - .2f; Color sky = rng.Pick(new[] { C(.55f,.7f,.8f), C(.9f,.65f,.4f), C(.75f,.78f,.7f) }), hill = rng.Pick(new[] { C(.28f,.4f,.33f), C(.35f,.3f,.42f), C(.5f,.32f,.2f) });
@@ -97,7 +106,7 @@ namespace Hamal.Core
         {
             // Bordür, mazgal, sokak lambaları, park etmiş arabalar, çöp kovaları, elektrik telleri
             for (float x = -40; x < 50; x += 1) { P(x + .005f, -.02f, -3.52f, x + .995f, .015f, -3.36f, Mat.Concrete, C(.74f,.73f,.7f), Form.Box, .02f); P(x + .005f, -.02f, -15.06f, x + .995f, .015f, -14.9f, Mat.Concrete, C(.74f,.73f,.7f), Form.Box, .02f); }
-            foreach (float x in new[] { TruckX - 13, TruckX + 9, TruckX + 24 }) { Pc(x, 2.6f, -3.05f, .12f, 5.2f, .12f, Mat.Metal, Iron, Form.Taper); Pc(x, .2f, -3.05f, .26f, .4f, .26f, Mat.Metal, Iron, Form.CylY, .03f); Pc(x, 5.2f, -3.6f, .06f, .06f, 1.2f, Mat.Metal, Iron, Form.CylZ); Pc(x, 5.16f, -4.2f, .24f, .1f, .5f, Mat.Metal, Iron, Form.Soft); Pc(x, 5.1f, -4.2f, .18f, .04f, .4f, Mat.Glow, C(1,.8f,.5f), Form.Soft); LampPosts.Add(new Vector3(x, 4.95f, -4.2f)); }
+            foreach (float x in new[] { TruckX - 21, SW / 2 - 3.1f, TruckX + 9, TruckX + 24 }) { Pc(x, 2.6f, -3.05f, .12f, 5.2f, .12f, Mat.Metal, Iron, Form.Taper); Pc(x, .2f, -3.05f, .26f, .4f, .26f, Mat.Metal, Iron, Form.CylY, .03f); Pc(x, 5.2f, -3.6f, .06f, .06f, 1.2f, Mat.Metal, Iron, Form.CylZ); Pc(x, 5.16f, -4.2f, .24f, .1f, .5f, Mat.Metal, Iron, Form.Soft); Pc(x, 5.1f, -4.2f, .18f, .04f, .4f, Mat.Glow, C(1,.8f,.5f), Form.Soft); LampPosts.Add(new Vector3(x, 4.95f, -4.2f)); }
             Color[] paints = { C(.55f,.08f,.08f), C(.12f,.2f,.36f), C(.82f,.82f,.8f), C(.22f,.24f,.25f), C(.35f,.45f,.38f), C(.85f,.7f,.3f) }; for (int i = 0; i < 6; i++) { float x = TruckX - 19 + i * 7.6f; if (Mathf.Abs(x - TruckX) < 5.5f) continue; Car(x, -4.6f, rng.Pick(paints)); } for (int i = 0; i < 5; i++) Car(-26 + i * 11.5f, -13.8f, rng.Pick(paints));
             foreach (float x in new[] { -4.2f, -3.4f }) { Pc(x, .55f, -.9f, .62f, 1.0f, .62f, Mat.Enamel, C(.12f,.36f,.22f), Form.Taper, .04f); P(x - .36f, 1.03f, -1.24f, x + .36f, 1.12f, -.56f, Mat.Enamel, C(.1f,.3f,.18f), Form.Box, .03f); }
             for (int k = 0; k < 3; k++) for (int i = 0; i < 40; i++) { float t = i / 40f, x0 = -35 + t * 80, sag = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 4)) * .55f; Pc(x0 + 1, 8.6f + k * .22f - sag, -15.4f, 2.04f, .018f, .018f, Mat.Rubber, Iron, Form.CylX, 0, 0, 0, -Mathf.Atan2(Mathf.Abs(Mathf.Sin((t + 1 / 40f) * Mathf.PI * 4)) * .55f - sag, 2) * Mathf.Rad2Deg); }
@@ -105,6 +114,8 @@ namespace Hamal.Core
             foreach (float x in new[] { SW / 2 - EntryW / 2 - .55f, SW / 2 + EntryW / 2 + .75f }) { Pc(x, .22f, -.55f, .46f, .44f, .46f, Mat.Concrete, C(.75f,.42f,.28f), Form.Cone, .02f); for (int i = 0; i < 9; i++) { float a = i * 40 * Mathf.Deg2Rad; Pc(x + Mathf.Cos(a) * .13f, .62f + (i % 3) * .12f, -.55f + Mathf.Sin(a) * .13f, .28f, .26f, .28f, Mat.Leaf, C(.2f,.4f,.17f) * rng.Range(.85f, 1.25f), Form.Shrub); } }
         }
 
+        /// Gece ışığı yanan komşu pencereleri
+        public readonly List<Box> LitWindows = new List<Box>();
         public readonly List<Vector3> LampPosts = new List<Vector3>();
 
         void Car(float x, float z, Color p)
@@ -116,10 +127,21 @@ namespace Hamal.Core
 
         void TruckDress(float a, float b, float z0, float z1, float f, Color paint)
         {
-            var chrome = C(.75f,.77f,.78f); foreach (float x in new[] { a - .072f, b + .06f }) { for (int i = 0; i < 12; i++) P(x, f + .08f, z0 + .2f + i * .46f, x + .012f, f + 2.1f, z0 + .24f + i * .46f, Mat.Enamel, paint * .92f, Form.Box, .003f); P(x - .001f, f + .75f, z0 + .3f, x + .013f, f + 1.35f, z1 - .5f, Mat.Enamel, C(.1f,.22f,.3f), Form.Box, .004f); P(x - .002f, f + 1.02f, z0 + .7f, x + .014f, f + 1.09f, z1 - .9f, Mat.Enamel, Trim, Form.Box, .003f); }
+            var chrome = C(.75f,.77f,.78f); foreach (float x in new[] { a - .072f, b + .06f }) { for (int i = 0; i < 12; i++) P(x, f + .08f, z0 + .2f + i * .46f, x + .012f, f + 2.1f, z0 + .24f + i * .46f, Mat.Enamel, paint * .92f, Form.Box, .003f); P(x - .001f, f + .75f, z0 + .3f, x + .013f, f + 1.35f, z1 - .5f, Mat.Enamel, C(.1f,.22f,.3f), Form.Box, .004f); Letters("HAMAL", x + .006f, f + .85f, (z0 + z1) / 2, .4f, x < TruckX ? -1 : 1); }
             foreach (float z in new[] { z0 - 1.2f, z0 + 1.2f, z1 - 1.2f }) foreach (int s in new[] { -1, 1 }) { float x = s < 0 ? a + .06f : b - .06f; Pc(x, .4f, z, .28f, .8f, .8f, Mat.Rubber, C(.05f,.05f,.055f), Form.CylX, .05f); Pc(x + s * .135f, .4f, z, .03f, .48f, .48f, Mat.Metal, chrome, Form.CylX, .01f); Pc(x + s * .155f, .4f, z, .04f, .16f, .16f, Mat.Metal, Iron, Form.CylX, .015f); for (int i = 0; i < 6; i++) Pc(x + s * .152f, .4f + Mathf.Sin(i * 1.047f) * .17f, z + Mathf.Cos(i * 1.047f) * .17f, .02f, .035f, .035f, Mat.Metal, Iron, Form.Ball); }
             float zf = z0 - 1.75f; P(a + .2f, .72f, zf - .03f, b - .2f, 1.08f, zf, Mat.Rubber, Iron, Form.Box, .015f); for (int i = 0; i < 5; i++) P(a + .24f, .76f + i * .06f, zf - .045f, b - .24f, .785f + i * .06f, zf - .02f, Mat.Metal, chrome, Form.Box, .008f); P(a - .06f, .3f, zf - .14f, b + .06f, .52f, zf + .05f, Mat.Metal, chrome, Form.Box, .05f); foreach (int s in new[] { -1, 1 }) { float x = TruckX + s * .82f; Pc(x, .9f, zf - .02f, .27f, .27f, .08f, Mat.Metal, chrome, Form.Ring); Pc(x, .9f, zf - .015f, .23f, .23f, .08f, Mat.Glow, C(1,.95f,.82f) * .8f, Form.Ball); Pc(TruckX + s * 1.3f, 1.6f, zf + .55f, .1f, .42f, .22f, Mat.Rubber, Iron, Form.Soft); Pc(TruckX + s * 1.18f, 1.6f, zf + .56f, .2f, .02f, .02f, Mat.Metal, Iron, Form.CylX); P(s < 0 ? a - .008f : b - .002f, 1.18f, z0 - .7f, s < 0 ? a + .002f : b + .008f, 1.215f, z0 - .5f, Mat.Metal, chrome, Form.Box, .005f); P(s < 0 ? a - .05f : b + .01f, .55f, z1 - .06f, s < 0 ? a + .01f : b + .05f, .75f, z1 + .01f, Mat.Glow, C(.8f,.06f,.03f), Form.Box, .01f); }
             Pc(TruckX - .3f, 1.35f, z0 - 1.37f, .5f, .012f, .02f, Mat.Rubber, Iron, Form.Box, 0, 0, 0, 24); Pc(TruckX + .4f, 1.35f, z0 - 1.37f, .5f, .012f, .02f, Mat.Rubber, Iron, Form.Box, 0, 0, 0, 24); for (float z = z1 + .25f; z < z1 + 2; z += .22f) Pc(TruckX, (z1 + 2.1f - z) / 2.1f * f + .008f, z, 1.86f, .014f, .035f, Mat.Rubber, Iron, Form.Box, .003f, 16); foreach (int s in new[] { -1, 1 }) for (int k = 0; k < 2; k++) P(s < 0 ? a : b - .025f, f + .7f + k * .7f, z0 + .1f, s < 0 ? a + .025f : b, f + .8f + k * .7f, z1 - .1f, Mat.Wood, C(.55f,.4f,.25f), Form.Box, .005f);
+        }
+
+        /// Kasanın yanına çubuklardan harf dizer. dir: yazının z üzerindeki okunma yönü.
+        void Letters(string word, float x, float y, float z, float h, int dir)
+        {
+            float w = h * .72f, step = h * 1.12f, t = h * .17f, start = -(word.Length - 1) * step / 2;
+            for (int i = 0; i < word.Length; i++)
+            {
+                System.Action<float, float, float, float> bar = (u0, v0, u1, v1) => { float du = (u1 - u0) * w, dv = (v1 - v0) * h, len = Mathf.Sqrt(du * du + dv * dv) + t * .55f; Pc(x, y + (v0 + v1) / 2 * h, z + dir * (start + i * step + ((u0 + u1) / 2 - .5f) * w), .018f, t, len, Mat.Enamel, Trim, Form.Box, .003f, -dir * Mathf.Atan2(dv, du) * Mathf.Rad2Deg); };
+                switch (word[i]) { case 'H': bar(0, 0, 0, 1); bar(1, 0, 1, 1); bar(0, .5f, 1, .5f); break; case 'A': bar(0, 0, .5f, 1); bar(.5f, 1, 1, 0); bar(.2f, .34f, .8f, .34f); break; case 'M': bar(0, 0, 0, 1); bar(0, 1, .5f, .3f); bar(.5f, .3f, 1, 1); bar(1, 0, 1, 1); break; case 'L': bar(0, 0, 0, 1); bar(0, 0, .85f, 0); break; }
+            }
         }
 
         void Tree(Vector3 p, Rng rng)

@@ -21,7 +21,7 @@ namespace Hamal
         {
             I = this; DontDestroyOnLoad(gameObject); foreach (var c in Camera.allCameras) c.gameObject.SetActive(false); foreach (var l in Light.GetLights(LightType.Directional, ~0)) l.enabled = false;
             Time.fixedDeltaTime = .01f; Time.maximumDeltaTime = .1f; Physics.defaultSolverIterations = 10; Application.targetFrameRate = 60; Layers.Setup(); Load();
-            cam = new GameObject("Kamera") { tag = "MainCamera" }.AddComponent<Camera>(); DontDestroyOnLoad(cam.gameObject); cam.gameObject.AddComponent<AudioListener>(); post = cam.gameObject.AddComponent<Post>(); cam.nearClipPlane = .06f; cam.farClipPlane = 140; cam.allowHDR = true; cam.clearFlags = CameraClearFlags.SolidColor;
+            cam = new GameObject("Kamera") { tag = "MainCamera" }.AddComponent<Camera>(); DontDestroyOnLoad(cam.gameObject); cam.gameObject.AddComponent<AudioListener>(); post = cam.gameObject.AddComponent<Post>(); cam.nearClipPlane = .06f; cam.farClipPlane = 140; cam.allowHDR = true; cam.clearFlags = CameraClearFlags.Skybox;
             gameObject.AddComponent<Hud>(); Go(Screen_.Title);
         }
 
@@ -69,7 +69,7 @@ namespace Hamal
             if (!Job) return; cam.backgroundColor = RenderSettings.fogColor; var p = Job.Player; post.Exposure = Job.C.Has(Mod.Night) ? 1.35f : 1.05f;
             if (!p) { float a = Time.unscaledTime * .05f + .4f; var c = new Vector3(Job.Plan.SW / 2 + 3, Job.Plan.FloorY * .4f + 1.5f, 1); var at = c + new Vector3(Mathf.Sin(a) * 7 - 3, 2.4f, -13.4f + Mathf.Cos(a) * 1.5f); cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(c - at)); cam.fieldOfView = 55; post.Strain = 0; return; }
             if (Time.timeScale == 0) return; float dt = Time.deltaTime; if (p.Item && Time.time - p.Item.LastHit < .05f) shake = .035f; shake = Mathf.MoveTowards(shake, 0, dt * .1f); post.Strain = Mathf.Clamp01(p.Tired * 1.6f - .9f); var rot = p.LookRot;
-            if (p.First) { cam.fieldOfView = 72; cam.transform.SetPositionAndRotation(p.Rig.HeadPos + rot * new Vector3(0, .12f, .1f), rot); }
+            post.Ao = Job.C.Has(Mod.Night) ? .7f : .9f; if (p.First) { cam.fieldOfView = 72; cam.transform.SetPositionAndRotation(p.Rig.EyePos + rot * Vector3.forward * .03f, rot); }
             else
             {   // Omuz üstü: eşya büyüdükçe yükselir, duvara girmez, karakter hiç saydamlaşmaz
                 float big = p.Item ? CarryMath.Extents(p.Hold, p.Item.Def.Size).y : 0; pivot = Vector3.Lerp(pivot, p.Feet + Vector3.up * (1.62f + Mathf.Clamp(big - .35f, 0, .5f)), 1 - Mathf.Exp(-18 * dt)); int mask = 1 << Layers.World; RaycastHit h; Vector3 side = rot * Vector3.right; float off = p.Item ? .62f : .42f; if (Physics.SphereCast(pivot, .14f, side, out h, off, mask)) off = h.distance; var from = pivot + side * off;

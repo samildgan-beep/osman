@@ -47,7 +47,7 @@ namespace Hamal.Core
         {
             var g = GripOffset(ext, side); var h = new HandHold { Curl = .12f };
             if (ext.x <= .6f) { h.Pos = new Vector3(side * ext.x, g.y, -ext.z + Mathf.Min(ext.z, Mathf.Lerp(.34f, .09f, (ext.x - .28f) / .3f))); h.Palm = new Vector3(-side, 0, 0); h.Fingers = new Vector3(0, -.25f, 1); }
-            else if (ext.y < .55f) { h.Pos = new Vector3(side * .42f, -ext.y, -ext.z + Mathf.Min(.06f, ext.z)); h.Palm = Vector3.up; h.Fingers = new Vector3(-side * .2f, 0, 1); h.Curl = .3f; }
+            else if (ext.y < .55f) { h.Pos = new Vector3(side * .42f, -ext.y + .1f, -ext.z + Mathf.Min(.05f, ext.z)); h.Palm = Vector3.up; h.Fingers = new Vector3(-side * .2f, 0, 1); h.Curl = .3f; }
             else { h.Pos = new Vector3(side * .42f, g.y, -ext.z); h.Palm = Vector3.forward; h.Fingers = new Vector3(-side * .3f, 1, 0); }
             return h;
         }

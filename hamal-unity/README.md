@@ -1,0 +1,50 @@
+# HAMAL
+
+Nakliyeci olduğun bir fizik oyunu: eşyayı kamyonetten iki elinle alır, dar apartman merdiveninden çıkarır, dairedeki yerine koyarsın. Unity 6 (6000.0) ile yazıldı.
+
+## Açma
+
+1. Unity Hub → **Add project from disk** → bu `hamal-unity` klasörü. Sürüm sorarsa bir Unity 6 (6000.0 LTS) seç.
+2. Üst menüden **Hamal → Oynat**. Sahneye elle bir şey koymak gerekmez.
+3. Sürüm almak için: **Hamal → Windows sürümü al** ya da **Android APK al**.
+
+## Kontroller
+
+| | |
+|---|---|
+| Yürü / koş | WASD / Shift (elinde eşya varken Shift yavaşlatır) |
+| Tut / bırak, düğmeye bas | E ya da sol tık |
+| Eşyayı kaldır / indir | Boşluk / sol Ctrl ya da tekerlek |
+| Eşyayı çevir | Sağ tık + fare; Q R Z X C çeyrek tur, T düzelt |
+| Çırağı çağır | F |
+| Birinci / üçüncü şahıs | V |
+| Duraklat | Esc |
+
+Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
+
+## İçinde ne var
+
+- **Gerçek taşıma:** her el eşyaya ayrı kuvvet uygular. Ağır eşya sarkar, sürünür, elden kayar; dayanıklılık yüke göre tükenir. Çırak öbür uçtan tutunca yük bölünür.
+- **Her işte yeni bina:** kat, daire planı, merdiven ve eşya listesi üretilir; her eşyanın o binadan geçtiği önceden denetlenir.
+- **Şirket:** iş teklifleri, depozito, hasar kesintisi, ün, 8 dalda geliştirme.
+- **Zorluklar:** gece, yağmur, acele iş, kedi, elektrik kesintisi, evden taşıma.
+- **İnsanlar:** iskeletli hazır model; eller tuttuğu yüzeye, ayaklar basamağa uzanır; göz kırpma ve zorlanma ifadesi var.
+- Türkçe ve İngilizce, otomatik kayıt.
+
+## Unity açmadan denetim
+
+```bash
+cd "Tools~/CoreTests" && dotnet run
+```
+```bash
+python3 "Tools~/ShaderCheck/check.py"
+```
+```bash
+cd "Tools~/Preview" && npm install && ./look.sh street entry night
+```
+
+Sonuncusu oyunun ağlarını tarayıcıda çizer; `Goruntuler~` içindeki resimler bundan alındı. Unity'nin ışığıyla birebir aynı değildir.
+
+## Kaynaklar
+
+İnsan modeli, kıyafet ve dokular MakeHuman'dan (CC0), npm'deki `ara3d-data` 1.4.0 paketi aracılığıyla alındı ve `Tools~/Humans/build.py` ile işlendi. Diğer bütün modeller, desenler ve sesler kodla üretilir.

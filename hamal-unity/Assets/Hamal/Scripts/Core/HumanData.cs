@@ -31,17 +31,21 @@ namespace Hamal.Core
     }
 
     /// Bir elin eşyadaki yeri: avuç ortası, avucun baktığı yön ve parmak yönü.
-    public struct HandHold { public Vector3 Pos, Palm, Fingers; public float Curl; }
+    public struct HandHold
+    {
+        public Vector3 Pos, Palm, Fingers; public float Curl;
+        public HandHold Turn(Quaternion q, Vector3 move) { return new HandHold { Pos = q * Pos + move, Palm = q * Palm, Fingers = q * Fingers, Curl = Curl }; }
+    }
 
     /// İskeletin duruşu: yürüyüş, eğilme, iki kemikli ters kinematik, kavrama. Unity nesnesi bilmez; sonuç P ve R dizileridir.
-    public sealed class HumanPose
+    public sealed class BodyPose
     {
         public readonly HumanData D; public readonly Vector3[] P; public readonly Quaternion[] R; public float Blink, Strain;
         readonly int root, head, spine0, neck0; readonly int[] eye = new int[2], clav = new int[2], sho = new int[2], arm = new int[2], arm2 = new int[2], fore = new int[2], fore2 = new int[2], wrist = new int[2], thigh = new int[2], shin = new int[2], foot = new int[2], toe = new int[2]; readonly int[,] fin = new int[2, 15]; readonly int[] thigh2 = new int[2], shin2 = new int[2];
         readonly float thighL, shinL, armL, foreL, ankle, hipY, shoulderY; readonly Vector3[] restPalm = new Vector3[2], restFingers = new Vector3[2], restElbow = new Vector3[2]; readonly Vector3[] ankleAt = new Vector3[2]; readonly float[] heel = new float[2];
-        float phase, crouch, lean, blinkT = 2, grab, stand; Quaternion look = Quaternion.identity; bool started; Vector3 hipSway; readonly HandHold[] last = new HandHold[2];
+        float phase, crouch, lean, blinkT = 2, grab, stand; Quaternion look = Quaternion.identity; bool started; Vector3 hipSway, inset; readonly HandHold[] last = new HandHold[2];
 
-        public HumanPose(HumanData d)
+        public BodyPose(HumanData d)
         {
             D = d; int n = d.Bones.Length; P = (Vector3[])d.Joint.Clone(); R = new Quaternion[n]; for (int i = 0; i < n; i++) R[i] = Quaternion.identity;
             root = d.Index("root"); head = d.Index("head"); spine0 = d.Index("spine05"); neck0 = d.Index("neck01");
@@ -60,11 +64,11 @@ namespace Hamal.Core
         /// feet: beden zemini. ground: (nokta, üst sınır) → zemin yüksekliği. hands null ise kollar serbest sallanır.
         public void Step(Vector3 feet, float yaw, Vector3 vel, float load, float tired, HandHold[] hands, Vector3 lookAt, System.Func<Vector3, float> ground, float time, float dt)
         {
-            var rot = Quaternion.Euler(0, yaw, 0); Vector3 f = rot * Vector3.forward, r = rot * Vector3.right; float speed = Mathf.Sqrt(vel.x * vel.x + vel.z * vel.z), walk = Mathf.Clamp01(speed / .5f); var J = D.Joint; bool snap = !started; started = true;
+            var rot = Quaternion.Euler(0, yaw, 0); Vector3 f = rot * Vector3.forward, r = rot * Vector3.right; float speed = Mathf.Sqrt(vel.x * vel.x + vel.z * vel.z), walk = Mathf.Clamp01(speed / .5f); var J = D.Joint; bool snap = !started; started = true; feet += inset;
             // Yürüyüş: basan ayak yerde sabit kalır; evre, alınan yola bağlıdır.
             float half = .25f * Mathf.Clamp(speed / 1.5f, .5f, 1.35f) * (1 - .3f * crouch / .4f); phase = Mathf.Repeat(phase + speed * dt * Mathf.PI / (2 * half) / (speed > 2.4f ? 1.25f : 1), Mathf.PI * 2); stand = snap ? 0 : Mathf.Lerp(stand, walk, 1 - Mathf.Exp(-9 * dt)); var travel = speed > .05f ? new Vector3(vel.x / speed, 0, vel.z / speed) : f;
             // Elin yüksekliğine göre dizler ve bel paylaşarak eğilir.
-            float need = 0; if (hands != null) need = Mathf.Max(0, feet.y + shoulderY - .56f - Mathf.Min(hands[0].Pos.y, hands[1].Pos.y)); float k = snap ? 1 : 1 - Mathf.Exp(-9 * dt); crouch = Mathf.Lerp(crouch, Mathf.Clamp(need * .62f, 0, .42f) + (hands != null ? .02f + load * .03f : 0), k); lean = Mathf.Lerp(lean, hands != null ? 3 + load * 9 + Mathf.Clamp(need * 62, 0, 48) : Mathf.Clamp(speed * 2.2f, 0, 9), k); grab = Mathf.Lerp(grab, hands != null ? 1 : 0, snap ? 1 : 1 - Mathf.Exp(-14 * dt));
+            float need = 0; if (hands != null) need = Mathf.Max(0, feet.y + shoulderY - .56f - Mathf.Min(hands[0].Pos.y, hands[1].Pos.y)); float k = snap ? 1 : 1 - Mathf.Exp(-9 * dt); crouch = Mathf.Lerp(crouch, Mathf.Clamp(need * .42f, 0, .4f) + (hands != null ? .02f + load * .03f : 0), k); lean = Mathf.Lerp(lean, hands != null ? -1 + load * 5 + Mathf.Clamp(need * 66, 0, 50) : Mathf.Clamp(speed * 2.2f, 0, 9), k); grab = Mathf.Lerp(grab, hands != null ? 1 : 0, snap ? 1 : 1 - Mathf.Exp(-14 * dt));
             var foots = new Vector3[2]; float low = 1e9f;
             for (int s = 0; s < 2; s++)
             {
@@ -73,11 +77,18 @@ namespace Hamal.Core
                 ankleAt[s] = snap || (ankleAt[s] - at).sqrMagnitude > 1 ? at : Vector3.Lerp(ankleAt[s], at, 1 - Mathf.Exp(-30 * dt)); foots[s] = ankleAt[s]; low = Mathf.Min(low, foots[s].y - ankle);
             }
             float breathe = Mathf.Sin(time * (1.5f + tired * 3)) * (.6f + tired), tremble = load > .75f ? Mathf.Sin(time * 41) * (load - .75f) * .8f : 0, sway = Mathf.Sin(phase) * stand; float hy = hipY - crouch - .012f, L = (thighL + shinL) * .997f;
-            hipSway = Vector3.Lerp(hipSway, r * -sway * .018f - f * (crouch * .42f + lean * .0016f), snap ? 1 : 1 - Mathf.Exp(-14 * dt)); var hip = feet + hipSway; float top = feet.y + hy;
-            for (int s = 0; s < 2; s++) { var side = r * ((s * 2 - 1) * Mathf.Abs(J[thigh[s]].x)); var d = foots[s] - hip - side; float reach = Mathf.Sqrt(Mathf.Max(.02f, L * L - d.x * d.x - d.z * d.z)); top = Mathf.Min(top, foots[s].y + reach); }
-            hip.y = top; var hipRot = rot * Quaternion.Euler(lean * .35f, sway * 5, sway * 2.2f); var chest = rot * Quaternion.Euler(lean + breathe * .5f + tremble, -sway * 6, -sway * 1.2f);
-            R[root] = hipRot; P[root] = hip + hipRot * (J[root] - new Vector3(0, hipY, 0));
-            float[] bend = { .15f, .35f, .6f, .85f, 1 }; for (int i = 0; i < 5; i++) Set(spine0 + i, Quaternion.Slerp(hipRot, chest, bend[i]));
+            hipSway = Vector3.Lerp(hipSway, r * -sway * .018f - f * (crouch * .42f + lean * .0016f), snap ? 1 : 1 - Mathf.Exp(-14 * dt)); Vector3 hip = feet + hipSway; float top = feet.y + hy;
+            Quaternion hipRot = rot * Quaternion.Euler(lean * .35f, sway * 5, sway * 2.2f), chest = rot * Quaternion.Euler(lean + breathe * .5f + tremble, -sway * 6, -sway * 1.2f); float[] bend = { .15f, .35f, .6f, .85f, 1 }; Vector3 flat = hip, shift = Vector3.zero;
+            // Kol yetmiyorsa gövde eşyaya doğru kayar; ayaklar yerinde kalır.
+            for (int pass = 0; pass < 7; pass++)
+            {
+                hip = flat + new Vector3(shift.x, 0, shift.z) * grab; float y = top + shift.y * grab; for (int s = 0; s < 2; s++) { var side = r * ((s * 2 - 1) * Mathf.Abs(J[thigh[s]].x)); var d = foots[s] - hip - side; y = Mathf.Min(y, foots[s].y + Mathf.Sqrt(Mathf.Max(.02f, L * L - d.x * d.x - d.z * d.z))); }
+                hip.y = y; R[root] = hipRot; P[root] = hip + hipRot * (J[root] - new Vector3(0, hipY, 0)); for (int i = 0; i < 5; i++) Set(spine0 + i, Quaternion.Slerp(hipRot, chest, bend[i])); if (hands == null || pass == 6) break;
+                var add = Vector3.zero; for (int s = 0; s < 2; s++) { var way = Wrist(s, hands[s]) - (P[spine0 + 4] + chest * (J[arm[s]] - J[spine0 + 4])); float over = way.magnitude - (armL + foreL) * .98f; if (over > 0) add += way.normalized * over * .75f; }
+                shift = Vector3.ClampMagnitude(shift + new Vector3(add.x, Mathf.Min(add.y * .45f, 0), add.z), .16f);
+            }
+            // Kayma sürerse ayaklar da eşyaya sokulur; böylece diz çökmeden taşır.
+            inset = hands == null ? inset * Mathf.Exp(-8 * dt) : Vector3.ClampMagnitude(inset + new Vector3(shift.x, 0, shift.z) * (1 - Mathf.Exp(-10 * dt)), .12f);
             // Baş bakışa döner; gözler farkı tamamlar.
             Set(neck0, chest); var dir = lookAt - (P[neck0] + Vector3.up * .2f); var want = dir.sqrMagnitude > .05f ? Quaternion.RotateTowards(rot, Quaternion.LookRotation(dir, Vector3.up), 62) : rot; look = snap ? want : Quaternion.Slerp(look, want, 1 - Mathf.Exp(-7 * dt)); var tilt = Quaternion.AngleAxis(breathe * .4f + load * 4, look * Vector3.right) * look;
             Set(neck0, Quaternion.Slerp(chest, tilt, .3f)); Set(neck0 + 1, Quaternion.Slerp(chest, tilt, .55f)); Set(neck0 + 2, Quaternion.Slerp(chest, tilt, .8f)); Set(head, tilt); for (int s = 0; s < 2; s++) { var g = dir.sqrMagnitude > .05f ? Quaternion.LookRotation(lookAt - (P[head] + tilt * (J[eye[s]] - J[head])), Vector3.up) : tilt; Set(eye[s], Quaternion.RotateTowards(tilt, g, 20)); }
@@ -101,6 +112,10 @@ namespace Hamal.Core
             var d = b - a; float len = Mathf.Clamp(d.magnitude, Mathf.Abs(l1 - l2) + .06f, (l1 + l2) * .998f); d = d.sqrMagnitude < 1e-6f ? Vector3.down : d.normalized; b = a + d * len; float x = (l1 * l1 - l2 * l2 + len * len) / (2 * len), h = Mathf.Sqrt(Mathf.Max(0, l1 * l1 - x * x)); return a + d * x + Vector3.ProjectOnPlane(pole, d).normalized * h;
         }
 
+        Quaternion HandTurn(int s, HandHold h) { return Turn(restFingers[s], restPalm[s], Vector3.ProjectOnPlane(h.Fingers, h.Palm).normalized, h.Palm); }
+        /// Avuç ortası, bilekten parmak köküne giden yolun dörtte üçünde ve avuç yüzeyindedir.
+        Vector3 Wrist(int s, HandHold h) { var J = D.Joint; return h.Pos - HandTurn(s, h) * (Vector3.Lerp(J[wrist[s]], J[fin[s, 6]], .78f) - J[wrist[s]] + restPalm[s] * .026f); }
+
         void Leg(int s, Vector3 at, Vector3 pole, Quaternion sole)
         {
             var J = D.Joint; Set(thigh[s] , R[root]); var a = P[thigh[s]]; var knee = Bend(a, ref at, thighL, shinL, pole); var z = Vector3.forward;
@@ -109,9 +124,8 @@ namespace Hamal.Core
 
         void Arm(int s, Quaternion chest, Quaternion rot, HandHold h, float load)
         {
-            var J = D.Joint; float m = s * 2 - 1; Vector3 r = rot * Vector3.right, f = rot * Vector3.forward; var fingers = Vector3.ProjectOnPlane(h.Fingers, h.Palm).normalized; var hand = Turn(restFingers[s], restPalm[s], fingers, h.Palm);
-            // Avuç ortası, bilekten parmak köküne giden yolun dörtte üçünde ve avuç yüzeyindedir.
-            var palm = Vector3.Lerp(J[wrist[s]], J[fin[s, 6]], .78f) - J[wrist[s]] + restPalm[s] * .026f; var w = h.Pos - hand * palm;
+            var J = D.Joint; float m = s * 2 - 1; Vector3 r = rot * Vector3.right, f = rot * Vector3.forward; var fingers = Vector3.ProjectOnPlane(h.Fingers, h.Palm).normalized; var hand = HandTurn(s, h);
+            var w = Wrist(s, h);
             var reach = w - (P[clav[s]] = P[spine0 + 4] + chest * (J[clav[s]] - J[spine0 + 4])); float up = Mathf.Clamp(Vector3.Dot(reach, Vector3.up) * 26, -7, 24) , fw = Mathf.Clamp(Vector3.Dot(reach, f) * 26, -8, 18); var c = chest * Quaternion.Euler(0, -m * fw, m * (up + load * -3)); Set(clav[s], c); Set(sho[s], c); Set(arm[s], c);
             var a = P[arm[s]]; var pole = Vector3.down * .75f - f * .55f + r * m * Mathf.Lerp(.35f, .75f, grab); var at = w; var elbow = Bend(a, ref at, armL, foreL, pole); var q = Turn(J[fore[s]] - J[arm[s]], restElbow[s], elbow - a, pole); Set(arm[s], q); Set(arm2[s], q);
             q = Turn(J[wrist[s]] - J[fore[s]], restElbow[s], at - elbow, pole); Set(fore[s], q); var axis = (at - elbow).normalized; var rel = hand * Quaternion.Inverse(q); float tw = 2 * Mathf.Atan2(rel.x * axis.x + rel.y * axis.y + rel.z * axis.z, rel.w) * Mathf.Rad2Deg; tw = Mathf.Repeat(tw + 180, 360) - 180; Set(fore[s], Quaternion.AngleAxis(tw * .3f, axis) * q); Set(fore2[s], Quaternion.AngleAxis(tw * .7f, axis) * q); Set(wrist[s], hand);

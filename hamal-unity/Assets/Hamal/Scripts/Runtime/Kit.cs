@@ -35,7 +35,7 @@ namespace Hamal
     public static class Mats
     {
         static readonly Dictionary<int, Material> cache = new Dictionary<int, Material>();
-        static Shader surface, glass;
+        static Shader surface, glass, human; static readonly Dictionary<string, Material> humans = new Dictionary<string, Material>();
         static readonly float[] Gloss = { .12f, .55f, .62f, .72f, .5f, .75f, .15f, .12f, .15f, .1f, .65f, .38f, 0, .7f, .06f, .25f, .1f, .3f, .1f, .92f };
 
         public static Material Get(Mat m, bool local)
@@ -50,6 +50,24 @@ namespace Hamal
                 r.SetFloat("_Metal", m == Mat.Metal ? .8f : 0); r.SetFloat("_Glow", m == Mat.Glow ? 2.2f : 0);
             }
             r.name = "Hamal " + m; cache[key] = r; return r;
+        }
+        /// İnsan parçasının malzemesi. Doku, parlaklık, deri altı ışık, kumaş tüyü, saydam kenar.
+        public static Material Human(string part, string who)
+        {
+            Material r; string key = part + who; if (humans.TryGetValue(key, out r) && r) return r; if (!human) human = Resources.Load<Shader>("HamalHuman"); r = new Material(human) { name = "İnsan " + key }; string tex = part; float gloss = .15f, sss = 0, sheen = 0; bool cut = false;
+            switch (part)
+            {
+                case "skin": case "limb": tex = "skin_" + who; gloss = .42f; sss = .55f; break;
+                case "eyes": gloss = .94f; break;
+                case "brow": tex = "brow_" + who; cut = true; break;
+                case "lash": case "fur": cut = true; gloss = .3f; break;
+                case "hair": tex = "hair_" + who; cut = true; gloss = .45f; break;
+                case "suit": tex = "suit_" + who; sheen = .5f; r.SetTexture("_Bumps", Resources.Load<Texture2D>("Humans/suit_normal")); r.SetFloat("_BumpScale", 1); r.SetFloat("_Cull", 0); break;
+                case "shoes": tex = who == "usta" ? "shoes02" : "shoes01"; gloss = .5f; break;
+                case "glove": gloss = .28f; sheen = .3f; break;
+                case "cap": sheen = .5f; break;
+            }
+            r.mainTexture = Resources.Load<Texture2D>("Humans/" + tex); r.SetFloat("_Gloss", gloss); r.SetFloat("_Sss", sss); r.SetFloat("_Sheen", sheen); if (cut) { r.SetFloat("_Cutoff", .4f); r.SetFloat("_Cull", 0); } return humans[key] = r;
         }
         public static Material Ghost(Color c) { Get(Mat.Glass, false); var m = new Material(glass); m.SetFloat("_Alpha", .16f); m.SetFloat("_Pulse", 1); m.SetColor("_Tint", c); return m; }
         public static void Wet(float w) { foreach (var m in new[] { Mat.Asphalt, Mat.Paving }) Get(m, false).SetFloat("_Wet", w); }

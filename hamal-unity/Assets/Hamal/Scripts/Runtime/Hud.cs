@@ -6,7 +6,7 @@ namespace Hamal
     /// Bütün arayüz: ofis, dükkân, ayarlar, oyun içi göstergeler ve dokunmatik düğmeler.
     public sealed class Hud : MonoBehaviour
     {
-        Game g; GUIStyle text, title, button, card, pill; Texture2D round, disc; float W; const float H = 720; Vector2 scroll; bool abandon;
+        Game g; GUIStyle text, title, button, card, pill; Texture2D round, disc; float W; const float H = 720; bool abandon;
         static readonly Color Ink = new Color(.07f, .09f, .11f), Paper = new Color(.96f, .93f, .86f), Amber = new Color(1, .69f, .17f), Green = new Color(.35f, .85f, .5f), Red = new Color(.95f, .33f, .25f), Dim = new Color(.68f, .69f, .68f);
 
         void Awake() { g = GetComponent<Game>(); round = Shape(48, 13); disc = Shape(96, 48); }

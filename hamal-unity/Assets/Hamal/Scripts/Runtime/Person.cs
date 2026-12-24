@@ -8,16 +8,16 @@ namespace Hamal
     {
         public CharacterController Cc; public HumanRig Rig; public Job Job; public ItemBody Item;
         public float Yaw, Load, Stamina = 100, StaminaMax = 100, Strength = 430; public Vector3 Vel; public float Slippery;
-        protected Vector3 prev, cur; protected float fall, step; protected readonly Vector3[] hands = new Vector3[2]; protected readonly Vector3[] grip = new Vector3[2];
+        protected Vector3 prev, cur; protected float fall, step; protected readonly Vector3[] grip = new Vector3[2]; protected readonly HandHold[] hold = new HandHold[2], hands = new HandHold[2];
         public Vector3 Feet { get { return Vector3.Lerp(prev, cur, Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime)); } }
         public Vector3 FeetNow { get { return cur; } }
         public float Tired { get { return 1 - Stamina / StaminaMax; } }
 
-        protected void Setup(Job job, Vector3 at, float yaw, Color shirt, Color trousers, Color hair, bool cap)
+        protected void Setup(Job job, Vector3 at, float yaw, string who)
         {
             Job = job; gameObject.layer = Layers.Person; transform.position = at; Yaw = yaw;
             Cc = gameObject.AddComponent<CharacterController>(); Cc.radius = .25f; Cc.height = 1.72f; Cc.center = new Vector3(0, .9f, 0); Cc.skinWidth = .025f; Cc.stepOffset = .28f; Cc.slopeLimit = 50; Cc.minMoveDistance = 0;
-            var g = new GameObject("Beden"); g.transform.SetParent(job.transform, false); Rig = g.AddComponent<HumanRig>(); Rig.Build(shirt, trousers, new Color(.86f, .64f, .5f), hair, cap); prev = cur = at;
+            var g = new GameObject("Beden"); g.transform.SetParent(job.transform, false); Rig = g.AddComponent<HumanRig>(); Rig.Build(who); prev = cur = at;
         }
 
         public void Warp(Vector3 p) { Cc.enabled = false; transform.position = p; Cc.enabled = true; prev = cur = p; Vel = Vector3.zero; }
@@ -58,8 +58,8 @@ namespace Hamal
 
         protected virtual void LateUpdate()
         {
-            if (Time.deltaTime <= 0) return; Vector3[] h = null; Vector3 look = Feet + Quaternion.Euler(0, Yaw, 0) * Vector3.forward * 4 + Vector3.up * 1.5f;
-            if (Item) { for (int i = 0; i < 2; i++) hands[i] = Item.transform.TransformPoint(grip[i]); h = hands; }
+            if (Time.deltaTime <= 0) return; HandHold[] h = null; Vector3 look = Feet + Quaternion.Euler(0, Yaw, 0) * Vector3.forward * 4 + Vector3.up * 1.5f;
+            if (Item) { for (int i = 0; i < 2; i++) hands[i] = hold[i].Turn(Item.transform.rotation, Item.transform.position); h = hands; look = Feet + Quaternion.Euler(0, Yaw, 0) * new Vector3(.5f, 1.35f, 3.5f); }
             Rig.Pose(Feet, Yaw, Vel, Mathf.Clamp01(Load), Tired, h, look, Time.deltaTime);
         }
     }
@@ -72,7 +72,7 @@ namespace Hamal
         public static Player Create(Job job)
         {
             var g = new GameObject("Oyuncu"); g.transform.SetParent(job.transform, false); var p = g.AddComponent<Player>(); var s = job.Save;
-            p.Setup(job, job.Plan.PlayerSpawn, 0, new Color(.2f, .36f, .62f), new Color(.2f, .22f, .28f), new Color(.12f, .08f, .05f), true); p.Strength = s.Strength; p.Stamina = p.StaminaMax = s.StaminaMax; p.Wrist = s.Wrist;
+            p.Setup(job, job.Plan.PlayerSpawn, 0, "usta"); p.Strength = s.Strength; p.Stamina = p.StaminaMax = s.StaminaMax; p.Wrist = s.Wrist;
             if (s.Level(Up.Headlamp) > 0) { p.headlamp = new GameObject("Kafa lambası").AddComponent<Light>(); p.headlamp.transform.SetParent(job.transform, false); p.headlamp.type = LightType.Spot; p.headlamp.spotAngle = 75; p.headlamp.range = 14; p.headlamp.intensity = 2.2f; p.headlamp.color = new Color(1, .95f, .82f); }
             return p;
         }
@@ -127,7 +127,7 @@ namespace Hamal
 
         void Regrip()
         {
-            var ext = CarryMath.Extents(Hold, Item.Def.Size); var inv = Quaternion.Inverse(Hold); grip[0] = inv * CarryMath.GripOffset(ext, -1); grip[1] = inv * CarryMath.GripOffset(ext, 1);
+            var ext = CarryMath.Extents(Hold, Item.Def.Size); var inv = Quaternion.Inverse(Hold); grip[0] = inv * CarryMath.GripOffset(ext, -1); grip[1] = inv * CarryMath.GripOffset(ext, 1); for (int i = 0; i < 2; i++) hold[i] = CarryMath.Hold(ext, i * 2 - 1).Turn(inv, Vector3.zero);
         }
 
         public override void Release() { if (Mate && Mate.Item == Item) Mate.Release(); base.Release(); }
@@ -175,7 +175,7 @@ namespace Hamal
 
         public static Partner Create(Job job, Player boss)
         {
-            var g = new GameObject("Çırak"); g.transform.SetParent(job.transform, false); var p = g.AddComponent<Partner>(); p.Setup(job, job.Plan.PartnerSpawn, 0, new Color(.75f, .3f, .2f), new Color(.3f, .3f, .32f), new Color(.35f, .2f, .1f), false);
+            var g = new GameObject("Çırak"); g.transform.SetParent(job.transform, false); var p = g.AddComponent<Partner>(); p.Setup(job, job.Plan.PartnerSpawn, 0, "cirak");
             p.Strength = job.Save.PartnerStrength; p.Stamina = p.StaminaMax = 100 + 25 * job.Save.Level(Up.PartnerPower); p.Boss = boss; boss.Mate = p; return p;
         }
 
@@ -200,7 +200,7 @@ namespace Hamal
         void Grips()
         {
             var ext = CarryMath.Extents(Boss.Hold, Item.Def.Size); var inv = Quaternion.Inverse(Boss.Hold); var e = Side == 1 || Side == 2 ? new Vector3(ext.z, ext.y, ext.x) : ext;
-            for (int i = 0; i < 2; i++) { var g = CarryMath.GripOffset(e, i * 2 - 1); g = Quaternion.Euler(0, Side == 0 ? 180 : Side == 1 ? -90 : Side == 2 ? 90 : 0, 0) * g; grip[i] = inv * g; }
+            for (int i = 0; i < 2; i++) { var q = inv * Quaternion.Euler(0, Side == 0 ? 180 : Side == 1 ? -90 : Side == 2 ? 90 : 0, 0); grip[i] = q * CarryMath.GripOffset(e, i * 2 - 1); hold[i] = CarryMath.Hold(e, i * 2 - 1).Turn(q, Vector3.zero); }
         }
 
         void FixedUpdate()

@@ -23,7 +23,6 @@ namespace Hamal
         static Btn B(string id, string tr, string en, float x, float y, float r) { return new Btn { Id = id, Tr = tr, En = en, Pos = new Vector2(x, y), R = r }; }
         static readonly Dictionary<int, string> owner = new Dictionary<int, string>();
         public static Vector2 StickOrigin, StickNow; public static bool StickOn;
-        static Vector3 lastMouse;
 
         public static float Scale { get { return Screen.height / 720f; } }
         /// Düğmenin sol-alt kökenli ekran konumu (piksel).
