@@ -12,6 +12,10 @@ namespace Hamal.Core
     /// World: herkese çarpar. PlayerOnly: yalnızca karakter (merdiven rampası). Visual: çarpışma yok.
     public enum Solid { World, PlayerOnly, Visual }
 
+    /// Parçanın biçimi; ölçüsü her zaman çevreleyen kutudur.
+    /// Soft: minder gibi şişkin, Cyl*: eksenli silindir, Ring: xy düzleminde halka (kalınlık = z), Cone: üstü dar saksı, Taper: altı dar mobilya ayağı, Shrub: yapraklı öbek.
+    public enum Form { Box, Soft, Ball, CylX, CylY, CylZ, Ring, Cone, Taper, Shrub }
+
     public struct Box
     {
         public Vector3 C, S;
@@ -19,8 +23,13 @@ namespace Hamal.Core
         public Mat M;
         public Color Tint;
         public Solid Kind;
+        public Form F;
+        public float Bev;        // 0: varsayılan pah, <0: keskin
+        public float Yaw, Roll;
         public Box(Vector3 c, Vector3 s, Mat m, Color tint, Solid kind = Solid.World, float pitch = 0)
-        { C = c; S = s; M = m; Tint = tint; Kind = kind; Pitch = pitch; }
+        { C = c; S = s; M = m; Tint = tint; Kind = kind; Pitch = pitch; F = Form.Box; Bev = 0; Yaw = 0; Roll = 0; }
+        public Box As(Form f, float bevel = 0) { var b = this; b.F = f; b.Bev = bevel; return b; }
+        public Box Turn(float yaw, float roll = 0) { var b = this; b.Yaw = yaw; b.Roll = roll; return b; }
 
         public static Box MinMax(float x0, float y0, float z0, float x1, float y1, float z1, Mat m, Color t, Solid k = Solid.World)
         {
@@ -72,7 +81,7 @@ namespace Hamal.Core
         static void Add(List<Box> o, bool alongX, float a0, float a1, float t0, float t1, float y0, float y1, Mat m, Color c, Solid k)
         {
             if (a1 - a0 < .002f || y1 - y0 < .002f) return;
-            o.Add(alongX ? Box.MinMax(a0, y0, t0, a1, y1, t1, m, c, k) : Box.MinMax(t0, y0, a0, t1, y1, a1, m, c, k));
+            o.Add((alongX ? Box.MinMax(a0, y0, t0, a1, y1, t1, m, c, k) : Box.MinMax(t0, y0, a0, t1, y1, a1, m, c, k)).As(Form.Box, m == Mat.Plaster || m == Mat.Facade ? -1 : 0));
         }
     }
 }

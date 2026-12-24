@@ -1,0 +1,1 @@
+{ "private": true, "scripts": { "build": "esbuild main.js --bundle --outfile=out/b.js --log-level=error" }, "dependencies": { "three": "0.180.0", "esbuild": "^0.25.0" } }

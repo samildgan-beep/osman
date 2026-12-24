@@ -141,14 +141,22 @@ static class Tests
         Ok(DamageRules.Tilt(ItemCatalog.Get("fridge"), 0, 1) > 0 && DamageRules.Tilt(sofa, 0, 1) == 0, "yatırma");
     }
 
+    // Oyunun gerçek ağlarını önizleme aracına yazar: meshes.bin (float32) + meshes.json
     static void Dump(string dir)
     {
-        var sb = new StringBuilder("{");
-        Action<IEnumerable<Box>> boxes = l => sb.Append("[" + string.Join(",", l.Select(b => $"[{b.C.x:F3},{b.C.y:F3},{b.C.z:F3},{b.S.x:F3},{b.S.y:F3},{b.S.z:F3},{b.Pitch:F2},{(int)b.M},{b.Tint.r:F2},{b.Tint.g:F2},{b.Tint.b:F2},{(int)b.Kind}]")) + "]");
-        var items = new[] { "wardrobe", "fridge", "washer", "sofa", "tv", "nightstand" }.Select(ItemCatalog.Get).ToList();
-        var p = BuildingPlan.Create(7, 2, .4f, items) ?? throw new Exception("plan yok");
-        sb.Append("\"boxes\":"); boxes(p.Boxes); sb.Append($",\"SW\":{p.SW},\"S0\":{p.S0},\"D\":{p.D},\"Y\":{p.FloorY},\"Ax0\":{p.Ax0},\"Ax1\":{p.Ax1},\"spots\":[" + string.Join(",", p.Spots.Concat(p.TruckSpots).Select(s => $"[\"{s.Item}\",{s.Pos.x},{s.Pos.y},{s.Pos.z},{s.Yaw}]")) + "],\"models\":{");
-        for (int i = 0; i < ItemCatalog.All.Count; i++) { var d = ItemCatalog.All[i]; sb.Append((i > 0 ? "," : "") + $"\"{d.Id}\":"); boxes(ItemCatalog.Model(d)); }
-        File.WriteAllText(Path.Combine(dir, "plan.json"), sb + "}}");
+        Directory.CreateDirectory(dir); var items = new[] { "wardrobe", "fridge", "washer", "sofa", "tv", "nightstand" }.Select(ItemCatalog.Get).ToList();
+        var p = BuildingPlan.Create(7, 2, .4f, items) ?? throw new Exception("plan yok"); var js = new List<string>(); using var bin = new BinaryWriter(File.Create(Path.Combine(dir, "meshes.bin"))); int at = 0, tris = 0;
+        void Put(string name, int mat, MeshKit k)
+        {
+            js.Add($"{{\"n\":\"{name}\",\"m\":{mat},\"v\":{k.V.Count},\"t\":{k.T.Count},\"o\":{at}}}"); tris += k.T.Count / 3;
+            foreach (var v in k.V) { bin.Write(v.x); bin.Write(v.y); bin.Write(v.z); } foreach (var v in k.N) { bin.Write(v.x); bin.Write(v.y); bin.Write(v.z); } foreach (var c in k.Col) { bin.Write(c.r); bin.Write(c.g); bin.Write(c.b); } foreach (int t in k.T) bin.Write(t); at += (k.V.Count * 9 + k.T.Count) * 4;
+        }
+        foreach (var g in MeshKit.Group(p.Boxes, .006f)) Put("level", (int)g.Key, g.Value); int level = tris;
+        foreach (var d in ItemCatalog.All) { int t0 = tris; foreach (var g in MeshKit.Group(ItemCatalog.Model(d), .006f)) Put("item:" + d.Id, (int)g.Key, g.Value); if (tris - t0 > 40000) Console.WriteLine($"{d.Id} ağır: {tris - t0}"); }
+        var l = new Look { Shirt = new Color(.2f, .36f, .62f), Trousers = new Color(.2f, .23f, .3f), Skin = new Color(.82f, .6f, .46f), Hair = new Color(.1f, .07f, .05f), Accent = new Color(.95f, .62f, .12f), Cap = true, Mustache = true };
+        Put("hips", 14, HumanModel.Hips(l)); Put("chest", 14, HumanModel.Chest(l)); Put("head", 15, HumanModel.Head(l)); Put("arm", 14, HumanModel.UpperArm(l)); Put("fore", 15, HumanModel.ForeArm(l)); Put("handL", 15, HumanModel.Hand(l, -1)); Put("handR", 15, HumanModel.Hand(l, 1)); Put("thigh", 14, HumanModel.ThighPart(l)); Put("shin", 14, HumanModel.ShinPart(l)); Put("boot", 15, HumanModel.Boot(l));
+        string spots = string.Join(",", p.Spots.Concat(p.TruckSpots).Select(s => $"[\"{s.Item}\",{s.Pos.x},{s.Pos.y},{s.Pos.z},{s.Yaw}]"));
+        File.WriteAllText(Path.Combine(dir, "meshes.json"), $"{{\"SW\":{p.SW},\"S0\":{p.S0},\"D\":{p.D},\"Y\":{p.FloorY},\"Ax0\":{p.Ax0},\"Ax1\":{p.Ax1},\"MidX\":{p.MidX},\"CorrZ\":{p.CorrZ},\"BackZ\":{p.BackZ},\"lamps\":[{string.Join(",", p.Lamps.Select(q => $"[{q.Pos.x},{q.Pos.y},{q.Pos.z}]"))}],\"spots\":[{spots}],\"meshes\":[{string.Join(",", js)}]}}");
+        Console.WriteLine($"üçgen: sahne {level:N0}, toplam {tris:N0}");
     }
 }

@@ -14,3 +14,6 @@
 !Tools~/CoreTests/CoreTests.csproj
 Tools~/**/bin/
 Tools~/**/obj/
+/Tools~/Preview/node_modules/
+/Tools~/Preview/out/
+/Tools~/Preview/package-lock.json

@@ -20,7 +20,7 @@ namespace Hamal
 
         void Build()
         {
-            var world = new GameObject("Bina") { layer = Layers.World }; world.transform.SetParent(transform, false); MeshKit.Combine(Plan.Boxes, world.transform, false, .006f);
+            var world = new GameObject("Bina") { layer = Layers.World }; world.transform.SetParent(transform, false); MeshKitUnity.Combine(Plan.Boxes, world.transform, false, .006f);
             foreach (var b in Plan.Boxes)
             {
                 if (b.Kind == Solid.Visual) continue; var host = world;
@@ -53,7 +53,7 @@ namespace Hamal
             var k = new List<Box>(); Color clay = new Color(.75f, .4f, .26f), blue = new Color(.2f, .4f, .65f); float h = .5f;
             if (p.Kind == "shoes") { h = .16f; for (int i = 0; i < 4; i++) k.Add(new Box(new Vector3(-.15f + i * .1f, .06f, i / 2 * .05f), new Vector3(.08f, .11f, .27f), Mat.Rubber, i < 2 ? new Color(.2f, .13f, .1f) : blue, Solid.Visual)); }
             else { bool v = p.Kind == "vase"; k.Add(new Box(new Vector3(0, .14f, 0), new Vector3(.24f, .28f, .24f), Mat.Enamel, v ? blue : clay, Solid.Visual)); k.Add(new Box(new Vector3(0, .44f, 0), new Vector3(.32f, .34f, .32f), Mat.Leaf, new Color(.28f, .55f, .24f), Solid.Visual)); }
-            var g = new GameObject(p.Kind) { layer = Layers.Prop }; g.transform.SetParent(transform, false); g.transform.position = p.Pos; MeshKit.Combine(k, g.transform, true, .02f); var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0, h / 2, 0); c.size = new Vector3(p.Kind == "shoes" ? .42f : .26f, h, .28f); var b = g.AddComponent<Rigidbody>(); b.mass = 3; b.interpolation = RigidbodyInterpolation.Interpolate;
+            var g = new GameObject(p.Kind) { layer = Layers.Prop }; g.transform.SetParent(transform, false); g.transform.position = p.Pos; MeshKitUnity.Combine(k, g.transform, true, .02f); var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0, h / 2, 0); c.size = new Vector3(p.Kind == "shoes" ? .42f : .26f, h, .28f); var b = g.AddComponent<Rigidbody>(); b.mass = 3; b.interpolation = RigidbodyInterpolation.Interpolate;
             var r = g.AddComponent<Prop>(); r.OnHit = s => { if (s < .7f || p.Kind == "shoes") return; Fx.Glass(g.transform.position + Vector3.up * .2f); Sfx.Play("glass", g.transform.position, .8f, 1.2f); BuildingDamage(p.Cost, g.transform.position); Say(L.T("Saksı kırıldı! −", "You broke a pot! −") + p.Cost + " ₺", true); g.SetActive(false); };
         }
 
@@ -104,7 +104,7 @@ namespace Hamal
         {
             var g = new GameObject("Kapı") { layer = Layers.World }; g.transform.SetParent(j.transform, false); g.transform.SetPositionAndRotation(d.Hinge, Quaternion.Euler(0, d.Yaw, 0)); float w = d.Width, h = d.Height; var c = new Color(.18f, .3f, .27f); var k = new List<Box>();
             k.Add(new Box(new Vector3(w / 2, .2f, 0), new Vector3(w, .38f, .045f), Mat.Metal, c, Solid.Visual)); k.Add(new Box(new Vector3(w / 2, h - .06f, 0), new Vector3(w, .1f, .045f), Mat.Metal, c, Solid.Visual)); foreach (float x in new[] { .035f, w - .035f }) k.Add(new Box(new Vector3(x, h / 2, 0), new Vector3(.07f, h - .02f, .05f), Mat.Metal, c, Solid.Visual));
-            k.Add(new Box(new Vector3(w / 2, h / 2 + .13f, 0), new Vector3(w - .12f, h - .5f, .012f), Mat.Glass, new Color(.75f, .9f, .88f), Solid.Visual)); for (int i = 1; i < 4; i++) k.Add(new Box(new Vector3(w * i / 4, h / 2 + .13f, .015f), new Vector3(.015f, h - .5f, .015f), Mat.Metal, c, Solid.Visual)); k.Add(new Box(new Vector3(w - .1f, 1.05f, -.05f), new Vector3(.03f, .3f, .05f), Mat.Metal, new Color(.8f, .7f, .4f), Solid.Visual)); MeshKit.Combine(k, g.transform, true, .006f);
+            k.Add(new Box(new Vector3(w / 2, h / 2 + .13f, 0), new Vector3(w - .12f, h - .5f, .012f), Mat.Glass, new Color(.75f, .9f, .88f), Solid.Visual)); for (int i = 1; i < 4; i++) k.Add(new Box(new Vector3(w * i / 4, h / 2 + .13f, .015f), new Vector3(.015f, h - .5f, .015f), Mat.Metal, c, Solid.Visual)); k.Add(new Box(new Vector3(w - .1f, 1.05f, -.05f), new Vector3(.03f, .3f, .05f), Mat.Metal, new Color(.8f, .7f, .4f), Solid.Visual)); MeshKitUnity.Combine(k, g.transform, true, .006f);
             var b = g.AddComponent<BoxCollider>(); b.center = new Vector3(w / 2, h / 2, 0); b.size = new Vector3(w, h - .03f, .05f); var a = g.AddComponent<AutoDoor>(); a.d = d; a.job = j; a.body = g.AddComponent<Rigidbody>(); a.body.isKinematic = true;
         }
         void FixedUpdate()

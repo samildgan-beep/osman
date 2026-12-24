@@ -12,7 +12,7 @@ namespace Hamal
         public static ItemBody Create(Job job, ItemDef d, Vector3 pos, float yaw)
         {
             var g = new GameObject(d.Id) { layer = Layers.Item }; g.transform.SetParent(job.transform, false); g.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
-            MeshKit.Combine(ItemCatalog.Model(d), g.transform, true, .012f);
+            MeshKitUnity.Combine(ItemCatalog.Model(d), g.transform, true, .012f);
             var i = g.AddComponent<ItemBody>(); i.job = job; i.Def = d; i.born = Time.time;
             var c = g.AddComponent<BoxCollider>(); c.size = d.Size; c.contactOffset = .008f; Compat.Slick(c); i.Col = c;
             var b = g.AddComponent<Rigidbody>(); b.mass = d.Mass; b.interpolation = RigidbodyInterpolation.Interpolate; b.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; b.maxAngularVelocity = 7; b.solverIterations = 14; b.solverVelocityIterations = 4; Compat.Damping(b, .05f, .4f); i.Body = b;

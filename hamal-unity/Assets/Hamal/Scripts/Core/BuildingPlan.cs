@@ -10,7 +10,7 @@ namespace Hamal.Core
 
     /// Tohumdan apartman üretir. Eşyaların hepsi geçene kadar merdiven ve kapıları genişletir.
     /// Eksenler: sokak z<0, giriş z=0, merdiven +z'ye çıkar, daire merdivenin sağında (+x).
-    public sealed class BuildingPlan
+    public sealed partial class BuildingPlan
     {
         public const float H = 2.8f, Slab = .2f, Rise = .175f, Tread = .28f, DoorH = 2.12f;
         public const int Steps = 8;
@@ -75,7 +75,7 @@ namespace Hamal.Core
             float top = (Floor + 1) * H;
             // Zemin ve çatı
             B(-.2f, -.3f, -.2f, SW + .15f, 0, D + .2f, Mat.Mosaic, C(.8f,.78f,.72f));
-            B(Ax0, -.3f, -.2f, Ax1 + .2f, 0, D + .2f, Mat.Parquet, C(.72f,.52f,.33f));
+            B(Ax0, -.3f, -.2f, Ax1 + .2f, 0, D + .2f, Mat.Parquet, C(.78f,.56f,.36f));
             B(-.45f, top - Slab, -.45f, Ax1 + .45f, top, D + .45f, Mat.Concrete, C(.75f,.73f,.7f));
             B(-.45f, top, -.45f, Ax1 + .45f, top + .5f, -.25f, Mat.Facade, fac * .9f);
 
@@ -85,7 +85,7 @@ namespace Hamal.Core
                 if (f > 0)
                 {
                     B(0, y - Slab, 0, SW, y, S0, Mat.Mosaic, C(.8f,.78f,.72f));
-                    B(Ax0, y - Slab, 0, Ax1, y, D, Mat.Parquet, C(.72f,.52f,.33f));
+                    B(Ax0, y - Slab, 0, Ax1, y, D, Mat.Parquet, C(.78f,.56f,.36f));
                 }
                 if (f < Floor) Flights(y, low);
                 // Dış duvarlar
@@ -104,7 +104,6 @@ namespace Hamal.Core
                 // Kat ışığı ve düğmesi
                 float ly = y + H - Slab - .1f;
                 Lamps.Add(new LampSpec { Pos = new Vector3(SW / 2, ly, S0 - 1.2f), Range = 7, Stair = true });
-                V(SW / 2 - .15f, ly, S0 - 1.35f, SW / 2 + .15f, ly + .1f, S0 - 1.05f, Mat.Glow, C(1, .9f, .7f));
                 Switches.Add(new Vector3(SW - .02f, y + 1.15f, CorrZ - CorrW / 2 - .35f));
                 if (dest) Apartment(y, flat, rng);
             }
@@ -116,7 +115,7 @@ namespace Hamal.Core
             }
             Doors.Add(new DoorSpec { Hinge = new Vector3(SW / 2 - EntryW / 2, 0, -.1f), Width = EntryW / 2 - .02f, Height = 2.22f, Yaw = 0, OpenYaw = 100, Metal = true });
             Doors.Add(new DoorSpec { Hinge = new Vector3(SW / 2 + EntryW / 2, 0, -.1f), Width = EntryW / 2 - .02f, Height = 2.22f, Yaw = 180, OpenYaw = -100, Metal = true });
-            Street(rng, fac);
+            Street(rng, fac); Dress(fac, low, flat, rng); StreetDress(rng);
             // Kırılabilir dekor
             for (int f = 0; f < Floor; f++)
                 if (rng.Chance(.65f)) Props.Add(new PropSpec { Kind = rng.Chance(.5f) ? "pot" : "shoes", Pos = new Vector3(.28f, f * H, rng.Range(.5f, 1.5f)), Cost = 40 });
@@ -200,7 +199,6 @@ namespace Hamal.Core
             foreach (var pos in new[] { new Vector3(Ax0 + 2, top - .12f, CorrZ), new Vector3(x1, top - .12f, f1 / 2), new Vector3(x2, top - .12f, f1 / 2), new Vector3(x1, top - .12f, (b0 + D) / 2), new Vector3(x2, top - .12f, (b0 + D) / 2) })
             {
                 Lamps.Add(new LampSpec { Pos = pos, Range = 6 });
-                V(pos.x - .16f, pos.y + .02f, pos.z - .16f, pos.x + .16f, top, pos.z + .16f, Mat.Glow, C(1, .88f, .66f));
             }
             V(SW - 1f, y, CorrZ - .3f, SW - .35f, y + .015f, CorrZ + .3f, Mat.Fabric, C(.6f,.45f,.2f));
         }
@@ -257,8 +255,7 @@ namespace Hamal.Core
             B(a - .06f, f, z0, a, f + 2.15f, z1, Mat.Enamel, paint); B(b, f, z0, b + .06f, f + 2.15f, z1, Mat.Enamel, paint);
             B(a - .06f, f, z0 - .06f, b + .06f, f + 2.15f, z0, Mat.Enamel, paint); B(a - .06f, f + 2.15f, z0 - .06f, b + .06f, f + 2.21f, z1, Mat.Enamel, paint);
             B(a, .35f, z0 - 1.75f, b, 1.25f, z0 - .1f, Mat.Enamel, paint); B(a + .05f, 1.25f, z0 - 1.35f, b - .05f, 2.05f, z0 - .1f, Mat.Screen, dark); B(a + .02f, 2.05f, z0 - 1.4f, b - .02f, 2.15f, z0 - .1f, Mat.Enamel, paint);
-            V(a + .15f, .6f, z0 - 1.78f, a + .45f, .8f, z0 - 1.74f, Mat.Glow, C(1,.95f,.8f)); V(b - .45f, .6f, z0 - 1.78f, b - .15f, .8f, z0 - 1.74f, Mat.Glow, C(1,.95f,.8f));
-            foreach (float z in new[] { z0 - 1.2f, z0 + 1.2f, z1 - 1.2f }) foreach (float x in new[] { a - .08f, b - .16f }) V(x, 0, z - .38f, x + .24f, .76f, z + .38f, Mat.Rubber, dark);
+            TruckDress(a, b, z0, z1, f, paint);
             const float run = 2.1f; float ang = Mathf.Atan2(f, run) * Mathf.Rad2Deg, len = Mathf.Sqrt(f * f + run * run), c = Mathf.Cos(ang * Mathf.Deg2Rad), s = Mathf.Sin(ang * Mathf.Deg2Rad);
             Boxes.Add(new Box(new Vector3(TruckX, f / 2 - .03f * c, z1 + run / 2 - .03f * s), new Vector3(1.9f, .06f, len), Mat.Metal, C(.6f,.62f,.64f), Solid.World, ang));
             // Karşı sıra ve yan binalar
@@ -275,13 +272,9 @@ namespace Hamal.Core
             {
                 float cx = x + w * (k + .5f) / 3; V(cx - .65f, f * 2.9f + .85f, wz, cx + .65f, f * 2.9f + 2.25f, wz + .03f, Mat.Enamel, Color.white);
                 V(cx - .57f, f * 2.9f + .93f, wz + (facePlusZ ? .03f : -.02f), cx + .57f, f * 2.9f + 2.17f, wz + (facePlusZ ? .05f : 0), Mat.Screen, C(.2f,.28f,.34f));
+                P(cx - .78f, f * 2.9f + .76f, facePlusZ ? wz : wz - .1f, cx + .78f, f * 2.9f + .85f, facePlusZ ? wz + .13f : wz + .03f, Mat.Concrete, C(.85f,.84f,.8f), Form.Box, .012f); P(cx - .74f, f * 2.9f + 2.25f, facePlusZ ? wz : wz - .04f, cx + .74f, f * 2.9f + 2.37f, facePlusZ ? wz + .07f : wz + .03f, Mat.Plaster, C(.93f,.92f,.87f), Form.Box, .012f); P(cx - .025f, f * 2.9f + .9f, facePlusZ ? wz + .04f : wz - .035f, cx + .025f, f * 2.9f + 2.2f, facePlusZ ? wz + .065f : wz, Mat.Enamel, Color.white);
+                if (k == 1 && f > 0) { float o = facePlusZ ? 1 : -1, zf = facePlusZ ? wz : wz + .03f, q0 = Mathf.Min(zf, zf + o * .85f), q1 = Mathf.Max(zf, zf + o * .85f); P(cx - 1, f * 2.9f - .15f, q0, cx + 1, f * 2.9f, q1, Mat.Concrete, C(.8f,.78f,.74f), Form.Box, .015f); float r = zf + o * .82f; P(cx - 1, f * 2.9f + .88f, r - .025f, cx + 1, f * 2.9f + .93f, r + .025f, Mat.Metal, Iron); for (int b = 0; b <= 14; b++) P(cx - .985f + b * .14f, f * 2.9f, r - .008f, cx - .969f + b * .14f, f * 2.9f + .9f, r + .008f, Mat.Metal, Iron, Form.Box, -1); }
             }
-        }
-
-        void Tree(Vector3 p, Rng rng)
-        {
-            float s = rng.Range(.8f, 1.25f); B(p.x - .12f, 0, p.z - .12f, p.x + .12f, 2.2f * s, p.z + .12f, Mat.Wood, C(.33f,.23f,.16f));
-            for (int i = 0; i < 5; i++) { float r = rng.Range(.6f, 1f) * s; var o = new Vector3(rng.Range(-.6f, .6f), rng.Range(2.2f, 3.5f) * s, rng.Range(-.6f, .6f)); V(p.x + o.x - r, o.y - r * .7f, p.z + o.z - r, p.x + o.x + r, o.y + r * .7f, p.z + o.z + r, Mat.Leaf, C(.28f,.46f,.2f) * rng.Range(.8f, 1.2f)); }
         }
 
         void B(float x0, float y0, float z0, float x1, float y1, float z1, Mat m, Color c) { Boxes.Add(Box.MinMax(x0, y0, z0, x1, y1, z1, m, c)); }
