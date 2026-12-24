@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><NoWarn>CS0649</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Hamal/Scripts/Core/*.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,16 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/Build/
+/Builds/
+/obj/
+*.csproj
+*.sln
+*.slnx
+.vs/
+.idea/
+.vscode/
+!Tools~/CoreTests/CoreTests.csproj
+Tools~/**/bin/
+Tools~/**/obj/
