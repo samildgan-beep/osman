@@ -25,7 +25,7 @@ public static class HamalBuild
 
     [MenuItem("Hamal/Oynat")] static void Play() { if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) { EditorSceneManager.OpenScene(Scene); EditorApplication.isPlaying = true; } }
     [MenuItem("Hamal/Windows sürümü al")] static void Win() { Build(BuildTarget.StandaloneWindows64, "Build/Windows/Hamal.exe"); }
-    [MenuItem("Hamal/Android APK al")] static void Apk() { PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.hamal.oyun"); Build(BuildTarget.Android, "Build/Android/Hamal.apk"); }
+    [MenuItem("Hamal/Android APK al")] static void Apk() { PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hamal.oyun"); Build(BuildTarget.Android, "Build/Android/Hamal.apk"); }
     [MenuItem("Hamal/Kaydı sil")] static void Wipe() { if (EditorUtility.DisplayDialog("Hamal", "Oyun kaydı silinsin mi?", "Sil", "Vazgeç")) foreach (var e in new[] { "", ".bak" }) File.Delete(Path.Combine(Application.persistentDataPath, "hamal.json" + e)); }
 
     static void Build(BuildTarget t, string path)

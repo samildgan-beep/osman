@@ -19,7 +19,7 @@ namespace Hamal
 
         void Awake()
         {
-            I = this; DontDestroyOnLoad(gameObject); foreach (var c in Camera.allCameras) c.gameObject.SetActive(false); foreach (var l in Light.GetLights(LightType.Directional, ~0)) l.enabled = false;
+            I = this; DontDestroyOnLoad(gameObject); foreach (var c in Camera.allCameras) c.gameObject.SetActive(false); foreach (var l in Compat.Lights()) if (l.type == LightType.Directional) l.enabled = false;
             Time.fixedDeltaTime = .01f; Time.maximumDeltaTime = .1f; Physics.defaultSolverIterations = 10; Application.targetFrameRate = 60; Layers.Setup(); Load();
             cam = new GameObject("Kamera") { tag = "MainCamera" }.AddComponent<Camera>(); DontDestroyOnLoad(cam.gameObject); cam.gameObject.AddComponent<AudioListener>(); post = cam.gameObject.AddComponent<Post>(); cam.nearClipPlane = .06f; cam.farClipPlane = 140; cam.allowHDR = true; cam.clearFlags = CameraClearFlags.Skybox;
             gameObject.AddComponent<Hud>(); Go(Screen_.Title);

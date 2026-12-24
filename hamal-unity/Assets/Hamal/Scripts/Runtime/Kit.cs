@@ -21,12 +21,14 @@ namespace Hamal
         public static Vector3 Vel(Rigidbody b) { return b.linearVelocity; }
         public static void SetVel(Rigidbody b, Vector3 v) { b.linearVelocity = v; }
         public static void Damping(Rigidbody b, float l, float a) { b.linearDamping = l; b.angularDamping = a; }
+        public static Light[] Lights() { return Object.FindObjectsByType<Light>(FindObjectsSortMode.None); }
         static PhysicsMaterial slick;
         public static void Slick(Collider c) { if (!slick) slick = new PhysicsMaterial("Eşya") { dynamicFriction = .32f, staticFriction = .38f, bounciness = .02f, frictionCombine = PhysicsMaterialCombine.Multiply }; c.sharedMaterial = slick; }
 #else
         public static Vector3 Vel(Rigidbody b) { return b.velocity; }
         public static void SetVel(Rigidbody b, Vector3 v) { b.velocity = v; }
         public static void Damping(Rigidbody b, float l, float a) { b.drag = l; b.angularDrag = a; }
+        public static Light[] Lights() { return Object.FindObjectsOfType<Light>(); }
         static PhysicMaterial slick;
         public static void Slick(Collider c) { if (!slick) slick = new PhysicMaterial("Eşya") { dynamicFriction = .32f, staticFriction = .38f, bounciness = .02f, frictionCombine = PhysicMaterialCombine.Multiply }; c.sharedMaterial = slick; }
 #endif
