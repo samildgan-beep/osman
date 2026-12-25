@@ -14,6 +14,8 @@ namespace Hamal.Core
         public string Customer, Address;
         public List<ItemDef> Items = new List<ItemDef>();
         public bool Has(Mod m) { return (Mods & m) != 0; }
+        /// Aynı iş, güneşli gündüz: menü arkasındaki sahne için.
+        public Contract Sunny() { var c = (Contract)MemberwiseClone(); c.Mods &= ~(Mod.Night | Mod.Rain | Mod.Blackout); return c; }
         public bool NeedsTeam { get { return Items.Exists(i => i.Team); } }
         public BuildingPlan Plan() { return BuildingPlan.Create(Seed, Floor, Tight, Items); }
     }

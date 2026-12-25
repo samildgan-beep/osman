@@ -45,7 +45,7 @@ namespace Hamal
         public void Go(Screen_ s)
         {
             if (s == Screen_.Settings) back = State; State = s; Time.timeScale = s == Screen_.Paused || s == Screen_.Settings && back == Screen_.Paused ? 0 : 1; GameInput.Clear();
-            if (s == Screen_.Title || s == Screen_.Office) { if (Offers == null) Offers = Company.Offers(Save); if (!Job || !Job.Showcase) Replace(Job.Create(Offers[Offers.Count - 1], Save, true)); }
+            if (s == Screen_.Title || s == Screen_.Office) { if (Offers == null) Offers = Company.Offers(Save); if (!Job || !Job.Showcase) Replace(Job.Create(Offers[Offers.Count - 1].Sunny(), Save, true)); }
             Sfx.Music(s == Screen_.Playing ? .12f : .32f); Cursor.lockState = s == Screen_.Playing && !GameInput.Touch ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = s != Screen_.Playing;
         }
         public void CloseSettings() { ApplySettings(); Store(); var b = back; Go(b); }

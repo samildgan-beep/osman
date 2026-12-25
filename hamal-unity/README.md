@@ -37,7 +37,7 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 cd "Tools~/CoreTests" && dotnet run
 ```
 ```bash
-python3 "Tools~/ShaderCheck/check.py"
+python3 "Tools~/ShaderCheck/check.py" "<Unity>/Editor/Data/CGIncludes"
 ```
 ```bash
 cd "Tools~/Preview" && npm install && ./look.sh street entry night
