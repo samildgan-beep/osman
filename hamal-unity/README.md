@@ -19,6 +19,7 @@ Nakliyeci olduğun bir fizik oyunu: eşyayı kamyonetten iki elinle alır, dar a
 | Eşyayı kaldır / indir | Boşluk / sol Ctrl ya da tekerlek |
 | Eşyayı çevir | Sağ tık + fare; Q R Z X C çeyrek tur, T düzelt |
 | Eşyayla dönme | Fare yalnızca kamerayı çevirir; adam W ile ilerlerken baktığın yöne döner |
+| Çamaşır makinesini sırtına al | B; yere bırakmak için E |
 | Çırağı çağır | F |
 | Yerdeki eşyayı it | Elin boşken eşyaya doğru yürümeyi sürdür |
 | Birinci / üçüncü şahıs | V |
@@ -35,6 +36,7 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 - **Kolay teslim:** eşyayı yeşil yerin yaklaşık bir metre yakınına bırakmak yeter; yönü ne olursa olsun kendisi yerleşir.
 - **Ek görevler:** 2. günden sonra ev sahibi evdeki bir eşyayı başka odaya taşımanı ister, ayrıca öder.
 - **Bölüm seç (deneme):** ana menüde 12 bölümün hepsi açıktır; burada oynamak kaydı değiştirmez.
+- **Denge:** taşıyan kişi eşya ağırlaştıkça sırtını geriye yaslar; sırtta taşırken öne eğilir.
 - **Bel ağrısı:** zorlanan hamalın beli ağrır ve yavaşlar; dinlenince geçer. Dinlenmeden de gidilebilir.
 - **Ev sahipleri:** her işte beş kadından biri evdedir (ikisi yeni evli); karşılar, yer gösterir, hasara tepki verir.
 - **Hasar:** sert düşen koli gerçekten ezilir; temas uyarısı değen tarafı ve ne yapılacağını yazar.

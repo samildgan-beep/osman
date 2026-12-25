@@ -50,6 +50,7 @@ namespace Hamal
         /// Birinci şahısta baş yalnızca gölge düşürür; kollar ve gövde görünür kalır.
         public void FirstPerson(bool on) { head.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On; }
 
+        public BodyPose Body { get { return pose; } }
         public int Strike { get { return pose.Strike; } }
         public bool Stoop { set { pose.Stoop = value; } }
         public HandHold[] Knees(Vector3 feet, float yaw) { return pose.Knees(feet, yaw); }
@@ -74,7 +75,7 @@ namespace Hamal
         void LateUpdate()
         {
             var cam = Camera.main; if (!cam) return; if (item) { var p = item.position; p.y = at.y + 1.05f + Mathf.Sin(Time.time * 1.5f) * .004f; item.position = p; for (int i = 0; i < 2; i++) hands[i] = local[i].Turn(item.rotation, item.position); }
-            float s = Mathf.Sin(Time.time * .23f + yaw); rig.Pose(at, yaw, Vector3.zero, item ? .25f : 0, 0, item ? hands : null, s > .2f ? cam.transform.position : at + Quaternion.Euler(0, yaw + s * 40, 0) * new Vector3(0, 1.55f, 5), Time.deltaTime);
+            float s = Mathf.Sin(Time.time * .23f + yaw); rig.Body.Counter = item ? 4 : 0; rig.Pose(at, yaw, Vector3.zero, item ? .25f : 0, 0, item ? hands : null, s > .2f ? cam.transform.position : at + Quaternion.Euler(0, yaw + s * 40, 0) * new Vector3(0, 1.55f, 5), Time.deltaTime);
         }
     }
 }

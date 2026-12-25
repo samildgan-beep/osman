@@ -87,8 +87,8 @@ namespace Hamal
             post.Ao = Job.C.Has(Mod.Night) ? .7f : .9f; if (p.First) { cam.fieldOfView = 72; cam.transform.SetPositionAndRotation(p.Rig.EyePos + rot * Vector3.forward * .03f, rot); }
             else
             {   // Omuz üstü: eşya büyüdükçe yükselir, duvara girmez, karakter hiç saydamlaşmaz
-                float big = p.Item ? CarryMath.Extents(p.Hold, p.Item.Def.Size).y : 0; pivot = Vector3.Lerp(pivot, p.Feet + Vector3.up * (1.62f + Mathf.Clamp(big - .35f, 0, .5f)), 1 - Mathf.Exp(-18 * dt)); int mask = 1 << Layers.World; RaycastHit h; Vector3 side = rot * Vector3.right; float off = p.Item ? .62f : .42f; if (Physics.SphereCast(pivot, .14f, side, out h, off, mask)) off = h.distance; var from = pivot + side * off;
-                float want = p.Item ? 2.9f : 2.5f; if (Physics.SphereCast(from, .16f, rot * Vector3.back, out h, want, mask)) want = Mathf.Max(.45f, h.distance); camDist = want < camDist ? want : Mathf.Lerp(camDist, want, 1 - Mathf.Exp(-4 * dt)); cam.fieldOfView = 62; cam.transform.SetPositionAndRotation(from + rot * Vector3.back * camDist, rot);
+                bool onBack = p.Shoulder != Haul.No; float big = onBack ? 1 : p.Item ? CarryMath.Extents(p.Hold, p.Item.Def.Size).y : 0; pivot = Vector3.Lerp(pivot, p.Feet + Vector3.up * (1.62f + Mathf.Clamp(big - .35f, 0, .5f)), 1 - Mathf.Exp(-18 * dt)); int mask = 1 << Layers.World; RaycastHit h; Vector3 side = rot * Vector3.right; float off = onBack ? .8f : p.Item ? .62f : .42f; if (Physics.SphereCast(pivot, .14f, side, out h, off, mask)) off = h.distance; var from = pivot + side * off;
+                float want = onBack ? 3.3f : p.Item ? 2.9f : 2.5f; if (Physics.SphereCast(from, .16f, rot * Vector3.back, out h, want, mask)) want = Mathf.Max(.45f, h.distance); camDist = want < camDist ? want : Mathf.Lerp(camDist, want, 1 - Mathf.Exp(-4 * dt)); cam.fieldOfView = 62; cam.transform.SetPositionAndRotation(from + rot * Vector3.back * camDist, rot);
             }
             if (shake > 0) cam.transform.position += Random.insideUnitSphere * shake;
         }

@@ -8,7 +8,7 @@ namespace Hamal
     {
         public static Vector2 Move, Look, Spin;
         public static float Lift;
-        public static bool Slow, Run, Grab, Partner, Camera, Pause, Level, Rest, Free, Hide, No;
+        public static bool Slow, Run, Grab, Partner, Camera, Pause, Level, Rest, Free, Hide, No, Shoulder;
         public static Vector3 Step;            // (yatır, çevir, devir) — 90° adım
         public static bool Touch;
         public static float Sensitivity = 1; public static bool InvertY, LeftHanded;
@@ -18,7 +18,7 @@ namespace Hamal
         public static readonly Btn[] Buttons =
         {
             B("grab", "AL/BIRAK", "GRAB", 95, 95, 62), B("turn", "ÇEVİR", "TURN", 225, 70, 44), B("tilt", "YATIR", "TILT", 205, 170, 44), B("roll", "DEVİR", "ROLL", 100, 215, 44),
-            B("up", "YUKARI", "UP", 100, 315, 38), B("down", "AŞAĞI", "DOWN", 190, 265, 38), B("partner", "ÇIRAK", "PARTNER", 325, 80, 40), B("rest", "DİNLEN", "REST", 325, 170, 40), B("cam", "KAMERA", "CAMERA", 60, 655, 34), B("pause", "II", "II", 140, 655, 34), B("free", "SERBEST", "FREE", 220, 655, 34),
+            B("up", "YUKARI", "UP", 100, 315, 38), B("down", "AŞAĞI", "DOWN", 190, 265, 38), B("partner", "ÇIRAK", "PARTNER", 325, 80, 40), B("rest", "DİNLEN", "REST", 325, 170, 40), B("back", "SIRT", "BACK", 325, 260, 40), B("cam", "KAMERA", "CAMERA", 60, 655, 34), B("pause", "II", "II", 140, 655, 34), B("free", "SERBEST", "FREE", 220, 655, 34),
         };
         static Btn B(string id, string tr, string en, float x, float y, float r) { return new Btn { Id = id, Tr = tr, En = en, Pos = new Vector2(x, y), R = r }; }
         static readonly Dictionary<int, string> owner = new Dictionary<int, string>();
@@ -28,11 +28,11 @@ namespace Hamal
         /// Düğmenin sol-alt kökenli ekran konumu (piksel).
         public static Vector2 ScreenPos(Btn b) { float x = b.Pos.x * Scale; return new Vector2(LeftHanded && b.Pos.y < 600 ? x : Screen.width - x, b.Pos.y * Scale); }
         public static bool Held(string id) { return owner.ContainsValue(id); }
-        public static void Clear() { owner.Clear(); StickOn = false; Move = Look = Spin = Vector2.zero; Lift = 0; Grab = Partner = Camera = Pause = Level = Rest = Free = Hide = No = Run = Slow = false; Step = Vector3.zero; }
+        public static void Clear() { owner.Clear(); StickOn = false; Move = Look = Spin = Vector2.zero; Lift = 0; Grab = Partner = Camera = Pause = Level = Rest = Free = Hide = No = Shoulder = Run = Slow = false; Step = Vector3.zero; }
 
         public static void Poll(bool playing)
         {
-            Move = Look = Spin = Vector2.zero; Lift = 0; Step = Vector3.zero; Grab = Partner = Camera = Pause = Level = Rest = Free = Hide = No = Run = Slow = false;
+            Move = Look = Spin = Vector2.zero; Lift = 0; Step = Vector3.zero; Grab = Partner = Camera = Pause = Level = Rest = Free = Hide = No = Shoulder = Run = Slow = false;
             if (Input.touchCount > 0) Touch = true; else if (Input.anyKeyDown && !Input.GetMouseButtonDown(0)) Touch = false;
             if (Input.GetKeyDown(KeyCode.Escape)) Pause = true;
             if (!playing) { owner.Clear(); StickOn = false; return; }
@@ -42,12 +42,12 @@ namespace Hamal
             if (Input.GetMouseButton(1)) Spin = m * 1.6f; else Look = new Vector2(m.x, InvertY ? -m.y : m.y);
             Run = Slow = Input.GetKey(KeyCode.LeftShift);
             Lift = Key(KeyCode.Space, KeyCode.PageUp) - Key(KeyCode.LeftControl, KeyCode.PageDown) + Mathf.Clamp(Input.mouseScrollDelta.y * 4, -4, 4);
-            Grab = Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0); Partner = Input.GetKeyDown(KeyCode.F); Camera = Input.GetKeyDown(KeyCode.V); Level = Input.GetKeyDown(KeyCode.T); Rest = Input.GetKeyDown(KeyCode.G); Free = Input.GetKeyDown(KeyCode.K); Hide = Input.GetKeyDown(KeyCode.H); No = Input.GetKeyDown(KeyCode.N);
+            Grab = Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(0); Partner = Input.GetKeyDown(KeyCode.F); Camera = Input.GetKeyDown(KeyCode.V); Level = Input.GetKeyDown(KeyCode.T); Rest = Input.GetKeyDown(KeyCode.G); Free = Input.GetKeyDown(KeyCode.K); Hide = Input.GetKeyDown(KeyCode.H); No = Input.GetKeyDown(KeyCode.N); Shoulder = Input.GetKeyDown(KeyCode.B);
             if (Input.GetKeyDown(KeyCode.Q)) Step.y = -1; if (Input.GetKeyDown(KeyCode.R)) Step.y = 1;
             if (Input.GetKeyDown(KeyCode.Z)) Step.x = -1; if (Input.GetKeyDown(KeyCode.X)) Step.x = 1; if (Input.GetKeyDown(KeyCode.C)) Step.z = 1;
         }
         /// Serbest kamerada adam yerinde kalır: komutlar yalnızca kameraya gider.
-        public static void Mute() { Move = Look = Spin = Vector2.zero; Lift = 0; Step = Vector3.zero; Grab = Partner = Camera = Level = Rest = No = Run = Slow = false; }
+        public static void Mute() { Move = Look = Spin = Vector2.zero; Lift = 0; Step = Vector3.zero; Grab = Partner = Camera = Level = Rest = No = Shoulder = Run = Slow = false; }
         static float Key(KeyCode a, KeyCode b) { return Input.GetKey(a) || Input.GetKey(b) ? 1 : 0; }
 
         static void Touches()
@@ -72,7 +72,7 @@ namespace Hamal
         }
         static void Press(string id)
         {
-            switch (id) { case "grab": Grab = true; break; case "turn": Step.y = 1; break; case "tilt": Step.x = 1; break; case "roll": Step.z = 1; break; case "partner": Partner = true; break; case "rest": Rest = true; break; case "cam": Camera = true; break; case "free": Free = true; break; case "pause": Pause = true; break; }
+            switch (id) { case "grab": Grab = true; break; case "turn": Step.y = 1; break; case "tilt": Step.x = 1; break; case "roll": Step.z = 1; break; case "partner": Partner = true; break; case "rest": Rest = true; break; case "cam": Camera = true; break; case "free": Free = true; break; case "back": Shoulder = true; break; case "pause": Pause = true; break; }
         }
     }
 }
