@@ -6,6 +6,8 @@ namespace Hamal.Core
     public sealed class Spot { public string Item; public Vector3 Pos; public float Yaw; public Room Room; }
     public sealed class DoorSpec { public Vector3 Hinge; public float Width, Height, Yaw, OpenYaw; public bool Metal; }
     public sealed class PropSpec { public string Kind; public Vector3 Pos; public int Cost; }
+    /// Hazır modelden dekor: Solid ise çarpışır.
+    public sealed class DecorSpec { public string Model; public Vector3 Pos; public float Yaw, Scale = 1; public bool Solid; }
     public struct LampSpec { public Vector3 Pos; public float Range; public bool Stair; }
 
     /// Tohumdan apartman üretir. Eşyaların hepsi geçene kadar merdiven ve kapıları genişletir.
@@ -23,6 +25,7 @@ namespace Hamal.Core
         public readonly List<Spot> TruckSpots = new List<Spot>();
         public readonly List<DoorSpec> Doors = new List<DoorSpec>();
         public readonly List<PropSpec> Props = new List<PropSpec>();
+        public readonly List<DecorSpec> Decor = new List<DecorSpec>();
         public readonly List<LampSpec> Lamps = new List<LampSpec>();
         public readonly List<Vector3> Switches = new List<Vector3>();
         public Vector3 PlayerSpawn, PartnerSpawn, CatA, CatB;
@@ -115,7 +118,7 @@ namespace Hamal.Core
             }
             Doors.Add(new DoorSpec { Hinge = new Vector3(SW / 2 - EntryW / 2, 0, -.1f), Width = EntryW / 2 - .02f, Height = 2.22f, Yaw = 0, OpenYaw = 100, Metal = true });
             Doors.Add(new DoorSpec { Hinge = new Vector3(SW / 2 + EntryW / 2, 0, -.1f), Width = EntryW / 2 - .02f, Height = 2.22f, Yaw = 180, OpenYaw = -100, Metal = true });
-            Street(rng, fac); Dress(fac, low, flat, rng); StreetDress(rng);
+            Street(rng, fac); Dress(fac, low, flat, rng); StreetDress(rng); Furnish(rng);
             // Kırılabilir dekor
             for (int f = 0; f < Floor; f++)
                 if (rng.Chance(.65f)) Props.Add(new PropSpec { Kind = rng.Chance(.5f) ? "pot" : "shoes", Pos = new Vector3(.28f, f * H, rng.Range(.5f, 1.5f)), Cost = 40 });

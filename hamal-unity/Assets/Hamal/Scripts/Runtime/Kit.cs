@@ -64,12 +64,20 @@ namespace Hamal
                 case "brow": tex = "brow_" + who; cut = true; break;
                 case "lash": case "fur": cut = true; gloss = .3f; break;
                 case "hair": tex = "hair_" + who; cut = true; gloss = .45f; break;
-                case "suit": tex = "suit_" + who; sheen = .5f; r.SetTexture("_Bumps", Resources.Load<Texture2D>("Humans/suit_normal")); r.SetFloat("_BumpScale", 1); r.SetFloat("_Cull", 0); break;
-                case "shoes": tex = who == "usta" ? "shoes02" : "shoes01"; gloss = .5f; break;
+                case "suit": tex = "suit_" + who; sheen = .5f; var bump = Resources.Load<Texture2D>("Humans/suitn_" + who); if (bump) { r.SetTexture("_Bumps", bump); r.SetFloat("_BumpScale", 1); } r.SetFloat("_Cull", 0); break;
+                case "shoes": tex = "shoes_" + who; gloss = .5f; break;
+                case "scarf": tex = "scarf_" + who; gloss = .35f; sheen = .4f; r.SetFloat("_Cull", 0); break;
+                case "gold": gloss = .85f; r.SetFloat("_Metal", .9f); break;
                 case "glove": gloss = .28f; sheen = .3f; break;
                 case "cap": sheen = .5f; break;
             }
             r.mainTexture = Resources.Load<Texture2D>("Humans/" + tex); r.SetFloat("_Gloss", gloss); r.SetFloat("_Sss", sss); r.SetFloat("_Sheen", sheen); if (cut) { r.SetFloat("_Cutoff", .4f); r.SetFloat("_Cull", 0); } return humans[key] = r;
+        }
+        /// Hazır eşya modelinin malzemesi (Resources/Models): renk, kabartma, pürüz-metal dokuları.
+        public static Material Model(string id, int k, ModelData.Part p)
+        {
+            Material r; string key = "model " + id + k; if (humans.TryGetValue(key, out r) && r) return r; if (!human) human = Resources.Load<Shader>("HamalHuman"); r = new Material(human) { name = key }; string f = "Models/" + id + "_" + k + "_"; r.mainTexture = Resources.Load<Texture2D>(f + "c"); r.SetFloat("_Gloss", .3f);
+            if (p.Bumps) { r.SetTexture("_Bumps", Resources.Load<Texture2D>(f + "n")); r.SetFloat("_BumpScale", 1); } if (p.Orm) { r.SetTexture("_Orm", Resources.Load<Texture2D>(f + "m")); r.SetFloat("_OrmOn", 1); } if (p.Cut) { r.SetFloat("_Cutoff", .4f); r.SetFloat("_Cull", 0); } return humans[key] = r;
         }
         public static Material Ghost(Color c) { Get(Mat.Glass, false); var m = new Material(glass); m.SetFloat("_Alpha", .16f); m.SetFloat("_Pulse", 1); m.SetColor("_Tint", c); return m; }
         public static void Wet(float w) { foreach (var m in new[] { Mat.Asphalt, Mat.Paving }) Get(m, false).SetFloat("_Wet", w); }
@@ -80,10 +88,12 @@ namespace Hamal
     {
         public static Mesh Build(this MeshKit k, string name)
         {
-            var m = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; var t = new List<Vector4>(k.N.Count);
-            // Kabartma için teğet gerekir; desen dünyadan geldiğinden herhangi bir dik yön yeter
-            foreach (var n in k.N) { var d = Vector3.Cross(n, Mathf.Abs(n.y) < .9f ? Vector3.up : Vector3.right).normalized; t.Add(new Vector4(d.x, d.y, d.z, 1)); }
-            m.SetVertices(k.V); m.SetNormals(k.N); m.SetTangents(t); m.SetColors(k.Col); m.SetTriangles(k.T, 0); m.RecalculateBounds(); return m;
+            var m = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.SetVertices(k.V); m.SetNormals(k.N); Tangents(m, k.N); m.SetColors(k.Col); m.SetTriangles(k.T, 0); m.RecalculateBounds(); return m;
+        }
+        /// Kabartma için teğet gerekir; desen dünyadan geldiğinden herhangi bir dik yön yeter
+        public static void Tangents(Mesh m, List<Vector3> normals)
+        {
+            var t = new List<Vector4>(normals.Count); foreach (var n in normals) { var d = Vector3.Cross(n, Mathf.Abs(n.y) < .9f ? Vector3.up : Vector3.right).normalized; t.Add(new Vector4(d.x, d.y, d.z, 1)); } m.SetTangents(t);
         }
         public static GameObject Object(this MeshKit k, string name, Transform parent, Material mat)
         {
@@ -101,6 +111,35 @@ namespace Hamal
         }
     }
 
+    /// Hazır modeli sahneye koyar. Ağlar paylaşılır; ezilen eşya kendi kopyasını alır.
+    public static class ArtKit
+    {
+        sealed class Entry { public ModelData D; public Mesh[] Mesh; }
+        static readonly Dictionary<string, Entry> cache = new Dictionary<string, Entry>();
+        static Entry Get(string id)
+        {
+            Entry e; if (cache.TryGetValue(id, out e) && e.Mesh[0]) return e; e = new Entry { D = ModelData.Load(Resources.Load<TextAsset>("Models/" + id).bytes) }; var it = ItemCatalog.Get(id); if (it != null) e.D.Fit(it.Size); e.Mesh = new Mesh[e.D.Parts.Length];
+            for (int i = 0; i < e.Mesh.Length; i++) { var p = e.D.Parts[i]; var m = new Mesh { name = id + " " + i, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; m.vertices = p.V; m.normals = p.N; m.uv = p.Uv; m.triangles = p.T; m.RecalculateTangents(); m.RecalculateBounds(); e.Mesh[i] = m; } return cache[id] = e;
+        }
+        public static Vector3 Size(string id) { return Get(id).D.Size; }
+        /// Modelin ortası parent'ın kökündedir. ghost verilirse yalnızca o malzemeyle çizilir.
+        public static void Build(string id, Transform parent, Material ghost)
+        {
+            var e = Get(id); for (int i = 0; i < e.Mesh.Length; i++) { var g = new GameObject(e.Mesh[i].name); g.transform.SetParent(parent, false); g.AddComponent<MeshFilter>().sharedMesh = e.Mesh[i]; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = ghost ? ghost : Mats.Model(id, i, e.D.Parts[i]); if (ghost) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+        }
+        /// Eşyanın görüntüsü: hazır model ya da kodla kurulan ağ.
+        public static void Item(ItemDef d, Transform parent, float bevel) { if (d.Art) Build(d.Id, parent, null); else MeshKitUnity.Combine(ItemCatalog.Model(d), parent, true, bevel); }
+        public static void Decor(DecorSpec s, Transform parent)
+        {
+            var g = new GameObject(s.Model) { layer = Layers.World }; g.transform.SetParent(parent, false); var size = Size(s.Model); g.transform.position = s.Pos + Vector3.up * size.y * s.Scale / 2; g.transform.rotation = Quaternion.Euler(0, s.Yaw, 0); g.transform.localScale = Vector3.one * s.Scale; Build(s.Model, g.transform, null); if (s.Solid) { var c = g.AddComponent<BoxCollider>(); c.size = new Vector3(size.x * .85f, size.y, size.z * .85f); }
+        }
+    }
+
     /// Kodla üretilen ağ, nesnesiyle birlikte bellekten silinir.
-    public sealed class MeshOwner : MonoBehaviour { void OnDestroy() { var f = GetComponent<MeshFilter>(); if (f && f.sharedMesh) Destroy(f.sharedMesh); } }
+    public sealed class MeshOwner : MonoBehaviour
+    {
+        /// Paylaşılan ağın yalnızca bu nesneye ait kopyası
+        public void Copy(MeshFilter f) { f.sharedMesh = Instantiate(f.sharedMesh); }
+        void OnDestroy() { var f = GetComponent<MeshFilter>(); if (f && f.sharedMesh) Destroy(f.sharedMesh); }
+    }
 }

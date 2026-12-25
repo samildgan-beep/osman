@@ -11,7 +11,8 @@ namespace Hamal.Core
         public int Seed, Floor, Pay, Deposit;
         public float Tight, ParTime;
         public Mod Mods;
-        public string Customer, Address;
+        public string Address; public int Host;
+        public Hostess Lady { get { return Hostess.All[Host]; } } public string Customer { get { return Lady.Name; } }
         public List<ItemDef> Items = new List<ItemDef>();
         public bool Has(Mod m) { return (Mods & m) != 0; }
         /// Aynı iş, güneşli gündüz: menü arkasındaki sahne için.
@@ -33,7 +34,7 @@ namespace Hamal.Core
     /// Kaydedilen şirket durumu (JsonUtility ile yazılır).
     [Serializable] public sealed class Save
     {
-        public int Version = 1, Money = 250, Xp, Day = 1, Seed = 20261, Jobs;
+        public int Version = 1, Money = 250, Xp, Day = 1, Seed = 20261, Jobs, Tips;
         public int[] Levels = new int[8];
         public bool TutorialDone, InvertY, LeftHanded;
         public int Language = -1;
@@ -46,6 +47,8 @@ namespace Hamal.Core
         public float Wrist { get { return 85f + 35f * Level(Up.Strap) + 8f * Level(Up.Strength); } }
         public float StaminaMax { get { return 100f + 30f * Level(Up.Stamina); } }
         public float Softness { get { return 1f - .14f * Level(Up.Blanket); } }
+        /// Bir kez gösterilen eğitim kutuları
+        public bool Tip(int i) { if ((Tips & 1 << i) != 0) return false; Tips |= 1 << i; return true; }
         public bool HasPartner { get { return Level(Up.Partner) > 0; } }
         public float PartnerStrength { get { return 520f + 110f * Level(Up.PartnerPower); } }
 
@@ -94,7 +97,6 @@ namespace Hamal.Core
             return d.Mass * 9.81f <= (s.Strength + (s.HasPartner ? s.PartnerStrength : 0)) * .93f;
         }
 
-        static readonly string[] Names = { "Nermin Hanım", "Selahattin Bey", "Ayla Hanım", "Rıza Usta", "Pelin Hanım", "Orhan Bey", "Müzeyyen Teyze", "Kemal Hoca" };
         static readonly string[] Apts = { "Hicret Apt.", "Huzur Apt.", "Çınar Apt.", "Yıldız Apt.", "Güven Apt.", "Lale Apt.", "Bahar Apt.", "Umut Apt." };
 
         /// Günün üç işi: kolay, orta, zor. Aynı kayıt her açılışta aynı teklifleri görür.
@@ -113,7 +115,7 @@ namespace Hamal.Core
         static Contract Roll(Save s, int slot, Rng r)
         {
             int rep = s.Rep;
-            var c = new Contract { Seed = (int)(r.Next() & 0x3FFFFFFF), Customer = r.Pick(Names), Address = r.Pick(Apts) + " No:" + r.Int(1, 60) };
+            var c = new Contract { Seed = (int)(r.Next() & 0x3FFFFFFF), Host = (s.Day - 1 + slot * 2) % Hostess.All.Length, Address = r.Pick(Apts) + " No:" + r.Int(1, 60) };
             c.Floor = Mathf.Clamp(slot + r.Int(0, 2) + rep / 4 - (rep == 0 ? 1 : 0), 0, 5);
             c.Tight = Mathf.Clamp01(.1f + rep * .07f + slot * .15f);
             var pool = ItemCatalog.All.FindAll(d => d.MinRep <= rep + slot && CanLift(s, d));

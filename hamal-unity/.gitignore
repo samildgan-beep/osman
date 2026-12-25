@@ -17,3 +17,4 @@ Tools~/**/obj/
 /Tools~/Preview/node_modules/
 /Tools~/Preview/out/
 /Tools~/Preview/package-lock.json
+__pycache__/

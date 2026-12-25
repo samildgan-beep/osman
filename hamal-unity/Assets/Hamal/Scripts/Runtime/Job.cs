@@ -8,7 +8,9 @@ namespace Hamal
     public sealed class Job : MonoBehaviour
     {
         public Contract C; public BuildingPlan Plan; public Save Save; public Player Player; public Partner Partner; public readonly List<ItemBody> Items = new List<ItemBody>();
-        public float Seconds, StairLight = 40; public int BuildingCost; public bool Showcase; public string Message = ""; public float MessageUntil; public bool MessageBad; public System.Action Finished;
+        public float Seconds, StairLight = 40; public int BuildingCost; public bool Showcase; public string Message = ""; public float MessageUntil; public bool MessageBad; public System.Action Finished; public Host Lady; public string Speech = "", Speaker = ""; public float SpeechUntil;
+        /// Son temas: hangi taraf, nerede, ne kadar zarar
+        public Side TouchSide; public Vector3 TouchAt; public float TouchUntil, TouchLoss; public int TouchCost;
         readonly List<Light> lamps = new List<Light>(); readonly Dictionary<Spot, GameObject> ghosts = new Dictionary<Spot, GameObject>(); Light sun; Material ghostMat, sky; ReflectionProbe probe; ParticleSystem rain; float tick, done;
         public int Delivered { get { return Items.FindAll(i => i.Delivered).Count; } }
         public bool Dark { get { return C.Has(Mod.Night) || C.Has(Mod.Blackout) || StairLight <= 0; } }
@@ -31,11 +33,11 @@ namespace Hamal
             var from = C.Has(Mod.MoveOut) ? Plan.Spots : Plan.TruckSpots; foreach (var p in from) Items.Add(ItemBody.Create(this, ItemCatalog.Get(p.Item), p.Pos, p.Yaw));
             if (!C.Has(Mod.MoveOut) && !Showcase)
             {
-                ghostMat = Mats.Ghost(new Color(.25f, 1, .55f)); foreach (var p in Plan.Spots) { var d = ItemCatalog.Get(p.Item); var k = new MeshKit(); foreach (var b in ItemCatalog.Model(d)) k.Box(b.C, b.S, Quaternion.identity, Color.white, .01f); var g = k.Object("Hedef " + d.Id, transform, ghostMat); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; g.transform.SetPositionAndRotation(p.Pos, Quaternion.Euler(0, p.Yaw, 0)); ghosts[p] = g; }
+                ghostMat = Mats.Ghost(new Color(.25f, 1, .55f)); foreach (var p in Plan.Spots) { var d = ItemCatalog.Get(p.Item); GameObject g; if (d.Art) { g = new GameObject("Hedef " + d.Id); g.transform.SetParent(transform, false); ArtKit.Build(d.Id, g.transform, ghostMat); } else { var k = new MeshKit(); foreach (var b in ItemCatalog.Model(d)) k.Box(b.C, b.S, Quaternion.identity, Color.white, .01f); g = k.Object("Hedef " + d.Id, transform, ghostMat); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } g.transform.SetPositionAndRotation(p.Pos, Quaternion.Euler(0, p.Yaw, 0)); ghosts[p] = g; }
             }
-            foreach (var p in Plan.Props) Decor(p); if (C.Has(Mod.Cat)) Cat.Create(this);
-            if (Showcase) { Extra.Create(transform, "usta", new Vector3(Plan.SW / 2 + 1.9f, 0, -2.2f), 195, null); Extra.Create(transform, "cirak", new Vector3(Plan.SW / 2 + 3.1f, 0, -1.7f), 215, "box"); return; }
-            Player = Player.Create(this); if (Save.HasPartner) Partner = Partner.Create(this, Player);
+            foreach (var p in Plan.Props) Decor(p); foreach (var q in Plan.Decor) ArtKit.Decor(q, transform); if (C.Has(Mod.Cat)) Cat.Create(this);
+            if (Showcase) { Extra.Create(transform, "usta", new Vector3(Plan.SW / 2 + 1.9f, 0, -2.2f), 195, null); Extra.Create(transform, "cirak", new Vector3(Plan.SW / 2 + 3.1f, 0, -1.7f), 215, "box"); Extra.Create(transform, C.Lady.Id, new Vector3(Plan.SW / 2 + .2f, 0, -1.3f), 185, null); return; }
+            Player = Player.Create(this); if (Save.HasPartner) Partner = Partner.Create(this, Player); Lady = Host.Create(this); if (Save.Tip(0)) Game.I.Card(0); if (Save.Tip(1)) Game.I.Card(1);
             Say(C.Has(Mod.MoveOut) ? L.T("Dairedeki eşyaları kamyonete taşı.", "Move everything from the flat into the truck.") : L.T("Eşyaları kamyonetten al, " + (C.Floor == 0 ? "zemin kattaki" : C.Floor + ". kattaki") + " yeşil yerlerine koy.", "Take the items from the truck to the green spots on floor " + C.Floor + "."), false); MessageUntil = Time.time + 9;
         }
 
@@ -56,15 +58,26 @@ namespace Hamal
 
         void Decor(PropSpec p)
         {
-            var k = new List<Box>(); Color clay = new Color(.75f, .4f, .26f), blue = new Color(.2f, .4f, .65f); float h = .5f;
+            var k = new List<Box>(); Color blue = new Color(.2f, .4f, .65f); float h = .5f;
             if (p.Kind == "shoes") { h = .16f; for (int i = 0; i < 4; i++) k.Add(new Box(new Vector3(-.15f + i * .1f, .06f, i / 2 * .05f), new Vector3(.08f, .11f, .27f), Mat.Rubber, i < 2 ? new Color(.2f, .13f, .1f) : blue, Solid.Visual)); }
-            else { bool v = p.Kind == "vase"; k.Add(new Box(new Vector3(0, .14f, 0), new Vector3(.24f, .28f, .24f), Mat.Enamel, v ? blue : clay, Solid.Visual)); k.Add(new Box(new Vector3(0, .44f, 0), new Vector3(.32f, .34f, .32f), Mat.Leaf, new Color(.28f, .55f, .24f), Solid.Visual)); }
-            var g = new GameObject(p.Kind) { layer = Layers.Prop }; g.transform.SetParent(transform, false); g.transform.position = p.Pos; MeshKitUnity.Combine(k, g.transform, true, .02f); var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0, h / 2, 0); c.size = new Vector3(p.Kind == "shoes" ? .42f : .26f, h, .28f); var b = g.AddComponent<Rigidbody>(); b.mass = 3; b.interpolation = RigidbodyInterpolation.Interpolate;
+            
+            var g = new GameObject(p.Kind) { layer = Layers.Prop }; g.transform.SetParent(transform, false); g.transform.position = p.Pos; if (k.Count > 0) MeshKitUnity.Combine(k, g.transform, true, .02f); else { string id = p.Kind == "vase" ? "vase" : "d_pot"; var a = new GameObject(id).transform; a.SetParent(g.transform, false); float size = h / ArtKit.Size(id).y; a.localScale = Vector3.one * size; a.localPosition = new Vector3(0, h / 2, 0); ArtKit.Build(id, a, null); } var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0, h / 2, 0); c.size = new Vector3(p.Kind == "shoes" ? .42f : .26f, h, .28f); var b = g.AddComponent<Rigidbody>(); b.mass = 3; b.interpolation = RigidbodyInterpolation.Interpolate;
             var r = g.AddComponent<Prop>(); r.OnHit = s => { if (s < .7f || p.Kind == "shoes") return; Fx.Glass(g.transform.position + Vector3.up * .2f); Sfx.Play("glass", g.transform.position, .8f, 1.2f); BuildingDamage(p.Cost, g.transform.position); Say(L.T("Saksı kırıldı! −", "You broke a pot! −") + p.Cost + " ₺", true); g.SetActive(false); };
         }
 
         public void Say(string m, bool bad) { Message = m; MessageBad = bad; MessageUntil = Time.time + 3.5f; }
         public void BuildingDamage(int cost, Vector3 at) { BuildingCost += cost; }
+        public void Tip(int i) { if (!Showcase && Save.Tip(i)) Game.I.Card(i); }
+        public void HostSay(Talk t) { if (Lady) Lady.Say(t); }
+
+        /// Taşınan eşya bir yere değdi: yönü ve zararı arayüze yazar.
+        public void Touched(ItemBody it, Vector3 at, Vector3 normal, float loss, int cost)
+        {
+            if (loss > .03f) HostSay(Talk.Hurt); else if (cost > 0) HostSay(Talk.Wall); if (!Player || Player.Item != it) return;
+            var side = ContactAdvice.Where(Quaternion.Euler(0, -Player.LookYaw, 0) * (at - it.transform.position), CarryMath.Extents(Quaternion.Euler(0, Player.Yaw - Player.LookYaw, 0) * Player.Hold, it.Def.Size), normal.y); // sağ-sol, ekranda görülen yöndür
+            if (side == Side.Bottom && Player.Mode != Grip.Carry) return;
+            bool hard = loss > .004f || cost > 0; if (!hard && Time.time < TouchUntil && (TouchLoss > 0 || TouchCost > 0)) return; TouchSide = side; TouchAt = at; TouchLoss = loss; TouchCost = cost; TouchUntil = Time.time + (hard ? 2.6f : 1.1f); Tip(3);
+        }
         public void PressSwitch() { Sfx.Play("switch", Player.Eye, .7f, 1); if (C.Has(Mod.Blackout)) Say(L.T("Elektrik kesik.", "The power is out."), true); else StairLight = 45; }
 
         void Update()
@@ -97,7 +110,7 @@ namespace Hamal
             }
         }
         System.Collections.IEnumerator Settle(ItemBody it, Spot s) { var p = it.transform.position; var q = it.transform.rotation; for (float t = 0; t < 1 && it.Delivered; t += Time.deltaTime * 3) { float k = Mathf.SmoothStep(0, 1, t); it.transform.SetPositionAndRotation(Vector3.Lerp(p, s.Pos, k), Quaternion.Slerp(q, Quaternion.Euler(0, s.Yaw, 0), k)); yield return null; } }
-        void Celebrate(ItemBody it) { ghostsRefresh = true; Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
+        void Celebrate(ItemBody it) { ghostsRefresh = true; HostSay(Items.TrueForAll(i => i == it || i.Delivered) ? Talk.Bye : Talk.Done); Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
         bool ghostsRefresh;
         void LateUpdate() { if (!ghostsRefresh && Player && !Player.Item) return; ghostsRefresh = false; foreach (var g in ghosts) { bool free = !Items.Exists(i => i.Goal == g.Key); bool hot = !Player || !Player.Item || Player.Item.Def.Id == g.Key.Item; g.Value.SetActive(free && hot); } }
 

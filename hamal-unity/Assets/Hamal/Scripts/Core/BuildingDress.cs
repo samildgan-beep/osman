@@ -73,8 +73,7 @@ namespace Hamal.Core
             Casing(Ax0, Ax0 + .02f, y, CorrZ, DoorW, C(.36f,.2f,.12f));
             // Avizeler
             foreach (var l in Lamps) { if (l.Stair) continue; Vector3 p = l.Pos; bool corr = Mathf.Abs(p.z - CorrZ) < .3f; Pc(p.x, top - .02f, p.z, .14f, .04f, .14f, Mat.Metal, BrassC, Form.CylY, .01f); if (corr || p.z > b0) Pc(p.x, top - .07f, p.z, .34f, .11f, .34f, Mat.Glow, C(1,.9f,.72f), Form.Ball); else { Pc(p.x, top - .14f, p.z, .016f, .24f, .016f, Mat.Metal, BrassC, Form.CylY); for (int i = 0; i < 5; i++) { float a = i * 72 * Mathf.Deg2Rad, ax = Mathf.Cos(a) * .19f, az = Mathf.Sin(a) * .19f; Pc(p.x + ax / 2, top - .25f, p.z + az / 2, .2f, .014f, .014f, Mat.Metal, BrassC, Form.CylX, 0, 0, -i * 72); Pc(p.x + ax, top - .21f, p.z + az, .1f, .11f, .1f, Mat.Glow, C(1,.86f,.62f), Form.Cone, .015f); } Pc(p.x, top - .27f, p.z, .07f, .09f, .07f, Mat.Metal, BrassC, Form.Ball); } }
-            // Duvardaki tablolar ve saat (ara duvarda, çarpışmasız ince)
-            Frame(MidX - .058f, y + 1.55f, f1 * .5f, .85f, .6f, -1, rng); Frame(MidX + .058f, y + 1.6f, f1 * .5f, .62f, .78f, 1, rng); Frame(MidX + .058f, y + 1.45f, f1 * .5f + .62f, .3f, .4f, 1, rng);
+            // Duvar saati
             Pc(Ax1 - .02f, y + 1.95f, CorrZ, .04f, .32f, .32f, Mat.Enamel, Trim, Form.CylX, .012f); Pc(Ax1 - .043f, y + 2.0f, CorrZ, .006f, .1f, .012f, Mat.Rubber, Iron); Pc(Ax1 - .043f, y + 1.95f, CorrZ + .035f, .006f, .012f, .08f, Mat.Rubber, Iron);
             // Mutfak: kapaklar, eviye, ocak, davlumbaz, üst dolap, fayans
             float kx0 = MidX - .67f, kx1 = MidX - .07f, kz0 = b0 + .1f, kz1 = D - 1.3f; int n = Mathf.Max(2, Mathf.RoundToInt((kz1 - kz0) / .5f)); float kw = (kz1 - kz0) / n; var kc = C(.3f,.43f,.4f);
@@ -96,10 +95,14 @@ namespace Hamal.Core
             for (float x = x0 + .02f; x < x1; x += .04f) foreach (int e in new[] { -1, 1 }) Pc(x, y + .003f, e < 0 ? z0 - .035f : z1 + .035f, .012f, .005f, .08f, Mat.Fabric, cream, Form.Box, -1);
         }
 
-        void Frame(float x, float y, float z, float w, float h, int s, Rng rng)
+
+        /// Hazır modeller: konum zemine oturan orta nokta, tabloda duvardaki alt orta nokta. Köşelerde durur, taşıma yolunu kapatmaz.
+        void Furnish(Rng rng)
         {
-            Pc(x + s * .012f, y, z, .024f, h, w, Mat.Wood, C(.3f,.19f,.12f), Form.Box, .008f); Pc(x + s * .0225f, y, z, .006f, h - .08f, w - .08f, Mat.Cardboard, C(.95f,.93f,.87f), Form.Box, -1); float a = h - .2f, b = w - .2f; Color sky = rng.Pick(new[] { C(.55f,.7f,.8f), C(.9f,.65f,.4f), C(.75f,.78f,.7f) }), hill = rng.Pick(new[] { C(.28f,.4f,.33f), C(.35f,.3f,.42f), C(.5f,.32f,.2f) });
-            Pc(x + s * .0245f, y, z, .006f, a, b, Mat.Cardboard, sky, Form.Box, -1); Pc(x + s * .0255f, y - a * .28f, z, .006f, a * .44f, b, Mat.Cardboard, hill, Form.Box, -1); Pc(x + s * .026f, y - a * .08f, z - b * .2f, .006f, a * .4f, b * .5f, Mat.Cardboard, hill * 1.25f, Form.Ball); Pc(x + s * .026f, y + a * .24f, z + b * .22f, .006f, a * .2f, a * .2f, Mat.Cardboard, C(.98f,.88f,.65f), Form.Ball);
+            float y = FloorY, f1 = FrontDepth; System.Action<string, float, float, float, float, float, bool> put = (m, x, h, z, yaw, k, solid) => Decor.Add(new DecorSpec { Model = m, Pos = new Vector3(x, h, z), Yaw = yaw, Scale = k, Solid = solid });
+            put("d_art1", MidX - .07f, y + 1.35f, f1 * .5f, -90, 1.15f, false); put("d_art2", MidX + .06f, y + 1.2f, f1 * .5f, 90, 1, false); put("d_art3", MidX + .062f, y + 1.35f, f1 * .5f + .72f, 90, 1, false); put("d_art3", Ax0 + .012f, y + 1.4f, f1 * .5f, 90, 1, false);
+            put("d_plant2", MidX - .42f, y, f1 - .42f, rng.Range(0, 360), .95f, true); put("d_brass", MidX + .3f, y, f1 - .3f, 0, 1, true);
+            put("d_bench", SW / 2 + EntryW / 2 + 2.3f, 0, -.55f, 180, 1, true); put("d_planter", SW / 2 - EntryW / 2 - 1.5f, 0, -.5f, 0, 1, true); put("d_cafe", Ax1 - .4f, 0, -1.2f, 90, 1, true);
         }
 
         void StreetDress(Rng rng)

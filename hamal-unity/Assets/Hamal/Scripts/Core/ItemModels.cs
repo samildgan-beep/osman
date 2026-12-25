@@ -34,6 +34,7 @@ namespace Hamal.Core
 
         public static List<Box> Model(ItemDef d)
         {
+            if (d.Art) return new List<Box> { new Box(Vector3.zero, d.Size, Mat.Cardboard, C(.7f,.6f,.5f), Solid.Visual) }; // ağı dosyadan gelir; bu yalnızca kapladığı yer
             var b = new B { X = d.Size.x/2, Y = d.Size.y/2, Z = d.Size.z/2 }; float X = b.X, Y = b.Y, Z = b.Z;
             switch (d.Id)
             {

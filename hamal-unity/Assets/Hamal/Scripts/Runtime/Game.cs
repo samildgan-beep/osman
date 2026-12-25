@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Hamal
 {
-    public enum Screen_ { Title, Office, Shop, Settings, Playing, Paused, Result }
+    public enum Screen_ { Title, Office, Shop, Settings, Playing, Paused, Result, Card }
 
     /// Oyun, hangi sahnede Oynat'a basılırsa basılsın kendini kurar; sahneye elle bir şey koymak gerekmez.
     public sealed class Game : MonoBehaviour
@@ -44,12 +44,16 @@ namespace Hamal
 
         public void Go(Screen_ s)
         {
-            if (s == Screen_.Settings) back = State; State = s; Time.timeScale = s == Screen_.Paused || s == Screen_.Settings && back == Screen_.Paused ? 0 : 1; GameInput.Clear();
+            if (s == Screen_.Settings) back = State; State = s; Time.timeScale = s == Screen_.Paused || s == Screen_.Card || s == Screen_.Settings && back == Screen_.Paused ? 0 : 1; GameInput.Clear();
             if (s == Screen_.Title || s == Screen_.Office) { if (Offers == null) Offers = Company.Offers(Save); if (!Job || !Job.Showcase) Replace(Job.Create(Offers[Offers.Count - 1].Sunny(), Save, true)); }
             Sfx.Music(s == Screen_.Playing ? .12f : .32f); Cursor.lockState = s == Screen_.Playing && !GameInput.Touch ? CursorLockMode.Locked : CursorLockMode.None; Cursor.visible = s != Screen_.Playing;
         }
+        /// Eğitim kutuları sırayla gösterilir; açıkken oyun durur.
+        public readonly List<int> Cards = new List<int>();
+        public void Card(int i) { Cards.Add(i); Store(); if (State == Screen_.Playing) Go(Screen_.Card); }
+        public void CloseCard() { if (Cards.Count > 0) Cards.RemoveAt(0); Sfx.Ui("click"); Go(Cards.Count > 0 ? Screen_.Card : Screen_.Playing); }
         public void CloseSettings() { ApplySettings(); Store(); var b = back; Go(b); }
-        public void Begin(Contract c) { Replace(Job.Create(c, Save, false)); Job.Finished = Finish; pivot = Job.Player.Eye; Go(Screen_.Playing); }
+        public void Begin(Contract c) { Cards.Clear(); Replace(Job.Create(c, Save, false)); Job.Finished = Finish; pivot = Job.Player.Eye; Go(Cards.Count > 0 ? Screen_.Card : Screen_.Playing); }
         public void Finish()
         {
             if (Job.Player.Item) Job.Player.Release(); Last = Job.Result(); Company.Apply(Save, Last); Save.TutorialDone = true; Offers = null; Store(); Go(Screen_.Result); Sfx.Ui(Last.Stars > 0 ? "cash" : "bad");
@@ -61,6 +65,7 @@ namespace Hamal
         void Update()
         {
             GameInput.Poll(State == Screen_.Playing);
+            if (State == Screen_.Card) { if (GameInput.Pause || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) CloseCard(); return; }
             if (GameInput.Pause) { if (State == Screen_.Playing) Go(Screen_.Paused); else if (State == Screen_.Paused) Go(Screen_.Playing); else if (State == Screen_.Settings) CloseSettings(); else if (State == Screen_.Shop) Go(Screen_.Office); }
         }
 
@@ -68,7 +73,7 @@ namespace Hamal
         {
             if (!Job) return; cam.backgroundColor = RenderSettings.fogColor; var p = Job.Player; post.Exposure = Job.C.Has(Mod.Night) ? 1.25f : 1.05f;
             if (!p) { float a = Time.unscaledTime * .05f + .4f; var c = new Vector3(Job.Plan.SW / 2 + 3, Job.Plan.FloorY * .4f + 1.5f, 1); var at = c + new Vector3(Mathf.Sin(a) * 7 - 3, 2.4f, -13.4f + Mathf.Cos(a) * 1.5f); cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(c - at)); cam.fieldOfView = 55; post.Strain = 0; return; }
-            if (Time.timeScale == 0) return; float dt = Time.deltaTime; if (p.Item && Time.time - p.Item.LastHit < .05f) shake = .035f; shake = Mathf.MoveTowards(shake, 0, dt * .1f); post.Strain = Mathf.Clamp01(p.Tired * 1.6f - .9f); var rot = p.LookRot;
+            if (Time.timeScale == 0 && State != Screen_.Card) return; float dt = Time.deltaTime; if (p.Item && Time.time - p.Item.LastHit < .05f) shake = .035f; shake = Mathf.MoveTowards(shake, 0, dt * .1f); post.Strain = Mathf.Clamp01(Mathf.Max(p.Tired * 1.6f - .9f, (p.Back - 45) / 60)); var rot = p.LookRot;
             post.Ao = Job.C.Has(Mod.Night) ? .7f : .9f; if (p.First) { cam.fieldOfView = 72; cam.transform.SetPositionAndRotation(p.Rig.EyePos + rot * Vector3.forward * .03f, rot); }
             else
             {   // Omuz üstü: eşya büyüdükçe yükselir, duvara girmez, karakter hiç saydamlaşmaz

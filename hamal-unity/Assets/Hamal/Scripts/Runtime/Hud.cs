@@ -34,7 +34,7 @@ namespace Hamal
         void OnGUI()
         {
             Styles(); float k = Screen.height / H; W = Screen.width / k; GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1));
-            switch (g.State) { case Screen_.Title: Title(); break; case Screen_.Office: Office(); break; case Screen_.Shop: Shop(); break; case Screen_.Settings: Settings(); break; case Screen_.Playing: Play(); break; case Screen_.Paused: Play(); Pause(); break; case Screen_.Result: Result(); break; }
+            switch (g.State) { case Screen_.Title: Title(); break; case Screen_.Office: Office(); break; case Screen_.Shop: Shop(); break; case Screen_.Settings: Settings(); break; case Screen_.Playing: Play(); break; case Screen_.Card: Play(); Lesson(); break; case Screen_.Paused: Play(); Pause(); break; case Screen_.Result: Result(); break; }
         }
 
         void Title()
@@ -92,14 +92,53 @@ namespace Hamal
             // Dayanıklılık ve yük
             float cx = W / 2; Text(new Rect(cx - 170, H - 78, 340, 22), p.Item ? L.T("Yük %", "Load ") + Mathf.RoundToInt(p.Load * 100) + L.T("", "%") : L.T("Dayanıklılık", "Stamina"), 16, p.Load > .85f ? Red : Paper, TextAnchor.MiddleCenter); Bar(new Rect(cx - 170, H - 52, 340, 22), p.Stamina / p.StaminaMax, p.Stamina < p.StaminaMax * .25f ? (Time.unscaledTime % .5f < .25f ? Red : Amber) : Green); if (j.Partner && j.Partner.Item) { Text(new Rect(cx - 170, H - 122, 340, 20), L.T("Çırak", "Partner"), 14, Dim, TextAnchor.MiddleCenter); Bar(new Rect(cx - 110, H - 102, 220, 13), j.Partner.Stamina / j.Partner.StaminaMax, Amber); }
             var it = p.Item ? p.Item : p.Focus; if (it) { var r = new Rect(W - 320, 18, 300, 92); if (GameInput.Touch) r.x = W / 2 - 150; Box(r, new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(r.x + 18, r.y + 10, 200, 30), it.Def.Name, 22, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(r.x + 18, r.y + 13, 264, 26), it.Def.Mass + " kg", 18, it.Def.Team ? Amber : Dim, TextAnchor.UpperRight); Bar(new Rect(r.x + 18, r.y + 46, 264, 14), it.Condition, it.Condition > .8f ? Green : it.Condition > .4f ? Amber : Red); Text(new Rect(r.x + 18, r.y + 64, 270, 22), (it.Def.KeepUpright ? L.T("Dik taşı  ", "Keep upright  ") : "") + (it.Def.Fragile > .7f ? L.T("Kırılgan", "Fragile") : ""), 15, Amber); }
-            Arrow(j, p); Hint(p); if (Time.time < j.MessageUntil) { var r = new Rect(cx - 330, 128, 660, 50); Box(r, j.MessageBad ? new Color(.5f, .1f, .07f, .88f) : new Color(Ink.r, Ink.g, Ink.b, .84f)); Text(r, j.Message, 20, Color.white, TextAnchor.MiddleCenter); }
+            Ache(j, p); Arrow(j, p); Hint(p); Touching(j, p); Speech(j);
+            if (Time.time < j.MessageUntil) { var r = new Rect(cx - 305, 118, 610, 50); Box(r, j.MessageBad ? new Color(.5f, .1f, .07f, .88f) : new Color(Ink.r, Ink.g, Ink.b, .84f)); Text(r, j.Message, 20, Color.white, TextAnchor.MiddleCenter); }
             if (GameInput.Touch) Touches(); else if (p.First && !p.Item) Box(new Rect(cx - 3, H / 2 - 3, 6, 6), new Color(1, 1, 1, .7f));
+        }
+
+        /// Bel ağrısı çubuğu ve dinlenme uyarısı
+        void Ache(Job j, Player p)
+        {
+            if (p.Back < 4 && !p.Resting) return; float y = GameInput.Touch ? 122 : 118; bool bad = p.Back >= BackRules.Ache; Color c = p.Back >= BackRules.Bad ? Red : bad ? Amber : Green;
+            var r = new Rect(20, y, 300, bad || p.Resting ? 88 : 54); Box(r, bad && !p.Resting && Time.unscaledTime % 1.2f < .6f ? new Color(.42f, .1f, .07f, .9f) : new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(38, y + 8, 160, 22), L.T("Bel ağrısı", "Back pain"), 17, Paper); Text(new Rect(140, y + 8, 162, 22), "%" + Mathf.RoundToInt(p.Back), 17, c, TextAnchor.UpperRight, true); Bar(new Rect(38, y + 32, 264, 13), p.Back / 100, c);
+            string key = GameInput.Touch ? L.T("DİNLEN'e bas", "press REST") : L.T("G ile dinlen", "rest with G"); if (p.Resting) Text(new Rect(38, y + 54, 264, 26), L.T("Dinleniyorsun… Yürüyünce devam edersin", "Resting… Move to carry on"), 14, Green, TextAnchor.MiddleLeft); else if (bad) Text(new Rect(38, y + 54, 264, 26), L.T("Belin ağrıyor, ", "Your back hurts, ") + key, 18, Color.white, TextAnchor.MiddleLeft, true);
+        }
+
+        /// Eşya bir yere değiyor: hangi taraf, ne yapmalı, ne kadar zarar. Değen yer ekranda işaretlenir.
+        void Touching(Job j, Player p)
+        {
+            if (!p.Item || Time.time > j.TouchUntil) return; bool hard = j.TouchLoss > .004f || j.TouchCost > 0; Color c = hard ? new Color(.62f, .12f, .08f, .94f) : new Color(.62f, .4f, .02f, .92f); var r = new Rect(W / 2 - 270, 178, 540, 84); Box(r, c);
+            string dmg = ""; if (j.TouchLoss > .004f) dmg = p.Item.Def.Name + L.T(" hasar aldı, sağlamlık %", " damaged, condition %") + Mathf.RoundToInt(p.Item.Condition * 100); if (j.TouchCost > 0) dmg += (dmg == "" ? "" : "  ·  ") + L.T("Duvar çizildi −", "Wall scuffed −") + Tl(j.TouchCost);
+            Vector2 a = ContactAdvice.Arrow(j.TouchSide); var hub = new Vector2(r.x + 46, r.y + 42); GUI.color = new Color(1, 1, 1, .95f); GUI.DrawTexture(new Rect(hub.x - 30, hub.y - 30, 60, 60), disc); GUI.color = Color.white; Text(new Rect(hub.x - 30, hub.y - 32, 60, 60), a.x > .5f ? "►" : a.x < -.5f ? "◄" : a.y > .5f ? "▲" : "▼", 32, c, TextAnchor.MiddleCenter, true);
+            Text(new Rect(r.x + 92, r.y + 9, 436, 26), hard ? dmg : ContactAdvice.What(j.TouchSide), 18, Paper); Text(new Rect(r.x + 92, r.y + 38, 436, 36), ContactAdvice.Fix(j.TouchSide, GameInput.Touch), 25, Color.white, TextAnchor.UpperLeft, true);
+            var cam = Camera.main; if (!cam) return; var v = cam.WorldToViewportPoint(j.TouchAt); if (v.z <= 0) return; float size = 46 + 10 * Mathf.Sin(Time.time * 10); var q = new Rect(v.x * W - size / 2, (1 - v.y) * H - size / 2, size, size); GUI.color = new Color(c.r + .3f, c.g, c.b, .55f); GUI.DrawTexture(q, disc); GUI.color = Color.white; Text(q, "!", 30, Color.white, TextAnchor.MiddleCenter, true);
+        }
+
+        /// Ev sahibinin sözü
+        void Speech(Job j)
+        {
+            if (Time.time > j.SpeechUntil || string.IsNullOrEmpty(j.Speech)) return; float y = GameInput.Touch ? 270 : H - 262; var r = new Rect(W / 2 - 320, y, 640, 76); Box(r, new Color(Paper.r, Paper.g, Paper.b, .95f)); Text(new Rect(r.x + 22, r.y + 8, 596, 22), j.Speaker, 16, new Color(.62f, .22f, .3f), TextAnchor.UpperLeft, true); Text(new Rect(r.x + 22, r.y + 28, 596, 44), j.Speech, 19, Ink, TextAnchor.MiddleLeft);
+        }
+
+        /// Eğitim kutusu: oyun durur, okununca kapanır.
+        void Lesson()
+        {
+            if (g.Cards.Count == 0) return; bool t = GameInput.Touch; string h, b;
+            switch (g.Cards[0])
+            {
+                case 0: h = L.T("Taşıma", "Carrying"); b = t ? L.T("Sol tarafta parmağını kaydırarak yürü, sağ tarafta kaydırarak bak.\n\nEşyanın yanına gelip TUT düğmesine bas.\n\nElinde eşya varken bakış yalnızca kamerayı çevirir. Adam, <b>ileri yürürken</b> baktığın yöne döner.", "Slide on the left to walk, on the right to look.\n\nStand next to an item and press the grab button.\n\nWhile carrying, looking only turns the camera. The man turns to face it <b>when you walk forward</b>.") : L.T("<b>W A S D</b> ile yürü, fareyle bak. Eşyanın yanında <b>E</b> ile eğilip kaldır.\n\nElinde eşya varken fare yalnızca kamerayı çevirir. Adam, <b>W ile ileri giderken</b> baktığın yöne döner.\n\nDar yerde eşyayı <b>Q / R</b> ile çevir.", "Walk with <b>W A S D</b>, look with the mouse. Press <b>E</b> next to an item to bend and lift it.\n\nWhile carrying, the mouse only turns the camera. The man turns to face it <b>when you walk forward with W</b>.\n\nIn tight spots turn the item with <b>Q / R</b>."); break;
+                case 1: h = L.T("Eğilerek bırak!", "Bend to put it down!"); b = L.T("Yoksa belin ağrır ve eşya kırılabilir.\n\n", "Otherwise your back will hurt and the item may break.\n\n") + (t ? L.T("Bırakma düğmesine <b>bir kez</b> bas: hamal eğilir ve eşyayı yavaşça yere koyar. Bitene kadar bekle.\n\nEğilirken ikinci kez basarsan eşya elinden <b>düşer</b>.", "Press the release button <b>once</b>: he bends and lowers the item slowly. Wait until it is down.\n\nPressing again while bending <b>drops</b> it.") : L.T("<b>E</b> tuşuna <b>bir kez</b> bas: hamal eğilir ve eşyayı yavaşça yere koyar. Bitene kadar bekle.\n\nEğilirken ikinci kez basarsan eşya elinden <b>düşer</b>.", "Press <b>E</b> <b>once</b>: he bends and lowers the item slowly. Wait until it is down.\n\nPressing again while bending <b>drops</b> it.")); break;
+                case 2: h = L.T("Yoruldun, dinlen", "You are tired, rest"); b = (t ? L.T("<b>DİNLEN</b> düğmesine bas", "Press <b>REST</b>") : L.T("<b>G</b> tuşuna bas", "Press <b>G</b>")) + L.T(": hamal eşyayı yere dayayıp soluklanır, bel ağrısı geçer. Merdivende de olur.\n\nDinlenmeden de gidebilirsin, ama belin ağrıdıkça yavaşlarsın.", ": he props the item on the floor and catches his breath, and the back pain fades. It works on the stairs too.\n\nYou can go on without resting, but the more it hurts the slower you get."); break;
+                default: h = L.T("Eşya bir yere değiyor", "The item is touching something"); b = L.T("Üstteki kutu hangi tarafın değdiğini ve <b>ne yapman gerektiğini</b> yazar. Ok, gideceğin yönü gösterir. Ekrandaki ünlem değen yerdir.\n\n<b>Sarı</b>: yalnızca sürtüyor, zarar yok.\n<b>Kırmızı</b>: çarptın, eşya ya da duvar zarar gördü.", "The box at the top says which side touches and <b>what to do</b>. The arrow shows where to move. The exclamation mark is the contact point.\n\n<b>Yellow</b>: only rubbing, no damage.\n<b>Red</b>: you hit it, the item or the wall is damaged."); break;
+            }
+            Box(new Rect(-20, -20, W + 40, H + 40), new Color(0, 0, 0, .55f)); var r = new Rect(W / 2 - 310, 130, 620, 440); Box(r, new Color(Ink.r, Ink.g, Ink.b, .98f)); Box(new Rect(r.x, r.y, 620, 78), Amber); Text(new Rect(r.x + 34, r.y, 552, 78), h, 32, Ink, TextAnchor.MiddleLeft, true); Text(new Rect(r.x + 34, r.y + 102, 552, 240), b, 20, Color.white); if (Button(new Rect(r.x + 34, r.yMax - 84, 552, 58), L.T("Anladım", "Got it") + (t ? "" : L.T("  (Enter)", "  (Enter)")), Amber, Ink, true, 24)) g.CloseCard();
         }
 
         void Hint(Player p)
         {
-            if (GameInput.Touch) return; string s; if (p.Item) s = L.T("<b>E</b> bırak   <b>Q/R</b> çevir   <b>Z/X</b> yatır   <b>C</b> devir   <b>Boşluk/Ctrl</b> kaldır–indir   <b>Shift</b> yavaş" + (p.Mate ? "   <b>F</b> çırak" : ""), "<b>E</b> drop   <b>Q/R</b> turn   <b>Z/X</b> tilt   <b>C</b> roll   <b>Space/Ctrl</b> lift–lower   <b>Shift</b> slow" + (p.Mate ? "   <b>F</b> partner" : ""));
-            else if (p.Focus) s = L.T("<b>E</b>  ", "<b>E</b>  Lift ") + p.Focus.Def.Name + L.T(" — kaldır", ""); else if (p.FocusSwitch >= 0) s = L.T("<b>E</b>  Merdiven ışığını yak", "<b>E</b>  Turn on the stair light"); else return; Text(new Rect(W / 2 - 560, H - 166, 1120, 28), s, 18, Color.white, TextAnchor.MiddleCenter);
+            if (GameInput.Touch) return; string s; if (p.Item && p.Mode == Grip.Lower) s = L.T("Eğilerek yavaşça bırakıyorsun…   <b>Boşluk</b> vazgeç, kaldır", "Bending to put it down…   <b>Space</b> lift again"); else if (p.Item && p.Resting) s = L.T("<b>G</b> ya da yürü: taşımaya devam   <b>E</b> burada bırak", "<b>G</b> or walk: carry on   <b>E</b> leave it here"); else if (p.Item) s = L.T("<b>E</b> eğilip bırak   <b>Q/R</b> çevir   <b>Z/X</b> yatır   <b>C</b> devir   <b>Boşluk/Ctrl</b> kaldır–indir   <b>G</b> dinlen   <b>Shift</b> yavaş" + (p.Mate ? "   <b>F</b> çırak" : ""), "<b>E</b> put down   <b>Q/R</b> turn   <b>Z/X</b> tilt   <b>C</b> roll   <b>Space/Ctrl</b> lift–lower   <b>G</b> rest   <b>Shift</b> slow" + (p.Mate ? "   <b>F</b> partner" : ""));
+            else if (p.Focus) s = L.T("<b>E</b>  ", "<b>E</b>  Lift ") + p.Focus.Def.Name + L.T(" — kaldır", ""); else if (p.FocusSwitch >= 0) s = L.T("<b>E</b>  Merdiven ışığını yak", "<b>E</b>  Turn on the stair light"); else return; Text(new Rect(W / 2 - 620, H - 166, 1240, 28), s, 18, Color.white, TextAnchor.MiddleCenter);
         }
 
         /// Hedefin ekrandaki yeri; kat farklıysa merdiveni gösterir.

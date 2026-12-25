@@ -23,7 +23,7 @@ namespace UnityEngine
         public static Vector3 ClampMagnitude(Vector3 v, float m) { float l = v.magnitude; return l > m ? v * (m / l) : v; }
         public override string ToString() => $"({x:F2}, {y:F2}, {z:F2})";
     }
-    public struct Vector2 { public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } }
+    public struct Vector2 { public float magnitude => (float)Math.Sqrt(x * x + y * y); public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; } }
     public struct Quaternion
     {
         public float x, y, z, w;
@@ -63,6 +63,9 @@ namespace UnityEngine
     }
     public static class Mathf
     {
+        public static float MoveTowards(float a, float b, float d) => Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d;
+        public static int FloorToInt(float v) => (int)Math.Floor(v);
+
         public const float PI = (float)Math.PI; public static float Pow(float a, float b) => (float)Math.Pow(a, b);
         public const float Deg2Rad = (float)(Math.PI / 180), Rad2Deg = (float)(180 / Math.PI);
         public static float Min(float a, float b) => Math.Min(a, b); public static int Min(int a, int b) => Math.Min(a, b);

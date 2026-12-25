@@ -29,7 +29,7 @@ namespace Hamal
 
         static Model Load(string who)
         {
-            var m = new Model { D = HumanData.Load(Resources.Load<TextAsset>("Humans/" + who).bytes) }; var b = new List<HumanData.Part>(); var h = new List<HumanData.Part>(); foreach (var p in m.D.Parts) (p.Name == "limb" || p.Name == "suit" || p.Name == "shoes" || p.Name == "glove" ? b : h).Add(p);
+            var m = new Model { D = HumanData.Load(Resources.Load<TextAsset>("Humans/" + who).bytes) }; var b = new List<HumanData.Part>(); var h = new List<HumanData.Part>(); foreach (var p in m.D.Parts) (p.Name == "limb" || p.Name == "suit" || p.Name == "shoes" || p.Name == "glove" || p.Name == "gold" || p.Name == "under" ? b : h).Add(p);
             m.Body = Merge(m.D, b, who + " gövde"); m.Head = Merge(m.D, h, who + " baş"); m.BodyMats = b.ConvertAll(p => Mats.Human(p.Name, who)).ToArray(); m.HeadMats = h.ConvertAll(p => Mats.Human(p.Name, who)).ToArray(); return m;
         }
 
@@ -50,6 +50,9 @@ namespace Hamal
         /// Birinci şahısta baş yalnızca gölge düşürür; kollar ve gövde görünür kalır.
         public void FirstPerson(bool on) { head.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On; }
 
+        public int Strike { get { return pose.Strike; } }
+        public bool Stoop { set { pose.Stoop = value; } }
+        public HandHold[] Knees(Vector3 feet, float yaw) { return pose.Knees(feet, yaw); }
         /// feet: ayak zemini, load: 0..1 zorlanma, hands: null ise kollar sallanır.
         public void Pose(Vector3 feet, float yaw, Vector3 vel, float load, float tired, HandHold[] hands, Vector3 lookAt, float dt)
         {
@@ -66,7 +69,7 @@ namespace Hamal
         public static void Create(Transform parent, string who, Vector3 at, float yaw, string carry)
         {
             var g = new GameObject(who); g.transform.SetParent(parent, false); var e = g.AddComponent<Extra>(); RaycastHit h; Physics.SyncTransforms(); if (Physics.Raycast(at + Vector3.up * 2, Vector3.down, out h, 4, 1 << Layers.World)) at.y = h.point.y; e.at = at; e.yaw = yaw; e.rig = g.AddComponent<HumanRig>(); e.rig.Build(who);
-            if (carry == null) return; var d = ItemCatalog.Get(carry); e.item = new GameObject(carry).transform; e.item.SetParent(parent, false); MeshKitUnity.Combine(ItemCatalog.Model(d), e.item, true, .006f); var q = Quaternion.Euler(0, yaw, 0); e.item.SetPositionAndRotation(at + q * new Vector3(0, 1.05f, .34f + d.Size.z / 2), q); for (int i = 0; i < 2; i++) e.local[i] = CarryMath.Hold(d.Size / 2, i * 2 - 1);
+            if (carry == null) return; var d = ItemCatalog.Get(carry); e.item = new GameObject(carry).transform; e.item.SetParent(parent, false); ArtKit.Item(d, e.item, .006f); var q = Quaternion.Euler(0, yaw, 0); e.item.SetPositionAndRotation(at + q * new Vector3(0, 1.05f, .34f + d.Size.z / 2), q); for (int i = 0; i < 2; i++) e.local[i] = CarryMath.Hold(d.Size / 2, i * 2 - 1);
         }
         void LateUpdate()
         {

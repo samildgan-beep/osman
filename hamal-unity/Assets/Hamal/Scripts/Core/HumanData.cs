@@ -40,10 +40,12 @@ namespace Hamal.Core
     /// İskeletin duruşu: yürüyüş, eğilme, iki kemikli ters kinematik, kavrama. Unity nesnesi bilmez; sonuç P ve R dizileridir.
     public sealed class BodyPose
     {
-        public readonly HumanData D; public readonly Vector3[] P; public readonly Quaternion[] R; public float Blink, Strain;
+        public readonly HumanData D; public readonly Vector3[] P; public readonly Quaternion[] R; public float Blink, Strain; /// Bu karede yere basan ayak (0 sol, 1 sağ), yoksa -1
+        public int Strike = -1; /// Eller dizde soluklanma: çömelmek yerine belden eğilir
+        public bool Stoop;
         readonly int root, head, spine0, neck0; readonly int[] eye = new int[2], clav = new int[2], sho = new int[2], arm = new int[2], arm2 = new int[2], fore = new int[2], fore2 = new int[2], wrist = new int[2], thigh = new int[2], shin = new int[2], foot = new int[2], toe = new int[2]; readonly int[,] fin = new int[2, 15]; readonly int[] thigh2 = new int[2], shin2 = new int[2];
         readonly float thighL, shinL, armL, foreL, ankle, hipY, shoulderY; readonly Vector3[] restPalm = new Vector3[2], restFingers = new Vector3[2], restElbow = new Vector3[2]; readonly Vector3[] ankleAt = new Vector3[2]; readonly float[] heel = new float[2];
-        float phase, crouch, lean, blinkT = 2, grab, stand; Quaternion look = Quaternion.identity; bool started; Vector3 hipSway, inset; readonly HandHold[] last = new HandHold[2];
+        float phase, pace, crouch, lean, blinkT = 2, grab, stand; Quaternion look = Quaternion.identity; bool started; Vector3 hipSway, inset; readonly HandHold[] last = new HandHold[2];
 
         public BodyPose(HumanData d)
         {
@@ -65,20 +67,25 @@ namespace Hamal.Core
         public void Step(Vector3 feet, float yaw, Vector3 vel, float load, float tired, HandHold[] hands, Vector3 lookAt, System.Func<Vector3, float> ground, float time, float dt)
         {
             var rot = Quaternion.Euler(0, yaw, 0); Vector3 f = rot * Vector3.forward, r = rot * Vector3.right; float speed = Mathf.Sqrt(vel.x * vel.x + vel.z * vel.z), walk = Mathf.Clamp01(speed / .5f); var J = D.Joint; bool snap = !started; started = true; feet += inset;
-            // Yürüyüş: basan ayak yerde sabit kalır; evre, alınan yola bağlıdır.
-            float half = .25f * Mathf.Clamp(speed / 1.5f, .5f, 1.35f) * (1 - .3f * crouch / .4f); phase = Mathf.Repeat(phase + speed * dt * Mathf.PI / (2 * half) / (speed > 2.4f ? 1.25f : 1), Mathf.PI * 2); stand = snap ? 0 : Mathf.Lerp(stand, walk, 1 - Mathf.Exp(-9 * dt)); var travel = speed > .05f ? new Vector3(vel.x / speed, 0, vel.z / speed) : f;
+            // Yürüyüş: topuk basar, ayak düz yerde kalır, topuk kalkar, parmaktan itilir. Evre alınan yola bağlıdır; basan ayak kaymaz.
+            pace = snap ? speed : Mathf.Lerp(pace, speed, 1 - Mathf.Exp(-6 * dt)); float run = Mathf.Clamp01((pace - 2.3f) / .9f), duty = Mathf.Lerp(.62f, .44f, run), reach = Mathf.Clamp(.2f + .4f * pace, .24f, .92f) * (1 - .35f * crouch / .5f) * (1 + .035f * Mathf.Sin(time * .83f)), before = phase;
+            phase = Mathf.Repeat(phase + speed * dt * duty / reach, 1); stand = snap ? 0 : Mathf.Lerp(stand, walk, 1 - Mathf.Exp(-8 * dt)); Strike = stand < .3f || speed < .1f ? -1 : phase < before ? 0 : before < .5f && phase >= .5f ? 1 : -1; var travel = speed > .05f ? new Vector3(vel.x / speed, 0, vel.z / speed) : f; float ahead = Vector3.Dot(travel, f), brisk = Mathf.Clamp01(pace / 1.2f), roll = stand * Mathf.Lerp(.2f, 1, (ahead + 1) / 2) * Mathf.Lerp(.45f, 1, brisk) * (1 - .4f * grab);
             // Elin yüksekliğine göre dizler ve bel paylaşarak eğilir.
-            float need = 0; if (hands != null) need = Mathf.Max(0, feet.y + shoulderY - .56f - Mathf.Min(hands[0].Pos.y, hands[1].Pos.y)); float k = snap ? 1 : 1 - Mathf.Exp(-9 * dt); crouch = Mathf.Lerp(crouch, Mathf.Clamp(need * .42f, 0, .4f) + (hands != null ? .02f + load * .03f : 0), k); lean = Mathf.Lerp(lean, hands != null ? -1 + load * 5 + Mathf.Clamp(need * 66, 0, 50) : Mathf.Clamp(speed * 2.2f, 0, 9), k); grab = Mathf.Lerp(grab, hands != null ? 1 : 0, snap ? 1 : 1 - Mathf.Exp(-14 * dt));
+            float need = 0; if (hands != null) need = Mathf.Max(0, feet.y + shoulderY - .56f - Mathf.Min(hands[0].Pos.y, hands[1].Pos.y)); float k = snap ? 1 : 1 - Mathf.Exp(-9 * dt); crouch = Mathf.Lerp(crouch, Mathf.Clamp(need * .52f + need * need * .28f, 0, .56f) + (hands != null ? .02f + load * .03f : 0), k); if (Stoop) crouch = Mathf.Min(crouch, .14f); lean = Mathf.Lerp(lean, hands != null ? -1 + load * 5 + Mathf.Clamp(need * 74 + need * need * 10, 0, 64) + (Stoop ? 34 : 0) : Mathf.Clamp(speed * 1.6f, 0, 9) + tired * 5, k); grab = Mathf.Lerp(grab, hands != null ? 1 : 0, snap ? 1 : 1 - Mathf.Exp(-14 * dt));
             var foots = new Vector3[2]; float low = 1e9f;
             for (int s = 0; s < 2; s++)
             {
-                float p = Mathf.Repeat(phase + s * Mathf.PI, Mathf.PI * 2) / Mathf.PI, x, up = 0, h = 0; if (p < 1) { x = 1 - 2 * p; h = Mathf.Max(0, p - .62f) / .38f * 24; } else { float u = p - 1; x = -1 + 2 * Mathf.SmoothStep(0, 1, u); up = Mathf.Sin(u * Mathf.PI); h = Mathf.Lerp(38, -14, u * 1.4f); }
-                float w = stand, side = (s * 2 - 1) * (.095f + .03f * grab); var at = feet + r * side + travel * x * half * w + f * ((s * 2 - 1) * -.05f * (1 - w) - .02f); at.y = Mathf.Clamp(ground(at), feet.y - .5f, feet.y + .5f); heel[s] = h * w; at.y += ankle + up * w * (.09f + .05f * Mathf.Clamp01(speed / 3)) + Mathf.Max(0, h * w) * .0022f;
+                float p = Mathf.Repeat(phase + s * .5f, 1), x, up = 0, h; const float ball = .13f, back = .05f;
+                if (p < duty) { float u = p / duty; x = .45f - u; h = u < .16f ? -17 * (1 - Mathf.SmoothStep(0, 1, u / .16f)) : u > .56f ? 46 * Mathf.Pow((u - .56f) / .44f, 1.6f) : 0; }
+                else { float u = (p - duty) / (1 - duty), m0 = -(1 - duty) / duty, u2 = u * u, u3 = u2 * u; x = -.55f + (3 * u2 - 2 * u3) + m0 * (u3 - 2 * u2 + u) + m0 * (u3 - u2); up = Mathf.Sin(Mathf.PI * Mathf.Pow(u, .8f)); h = Mathf.Lerp(46, -17, Mathf.SmoothStep(0, 1, u / .85f)); }
+                float w = stand, side = (s * 2 - 1) * (.085f + .035f * grab), idle = (s * 2 - 1) * -.05f * (1 - w) - .02f; h *= roll; heel[s] = h; var at = feet + r * side + travel * x * reach * w + f * idle; at.y = Mathf.Clamp(ground(at), feet.y - .5f, feet.y + .5f);
+                // Ayak, topuk ya da parmak kökü üzerinde döner
+                float a = h * Mathf.Deg2Rad, pv = h > 0 ? ball : -back; at += f * (pv - pv * Mathf.Cos(a) + ankle * Mathf.Sin(a)); at.y += pv * Mathf.Sin(a) + ankle * Mathf.Cos(a) + up * w * (.035f + .03f * brisk + .06f * run);
                 ankleAt[s] = snap || (ankleAt[s] - at).sqrMagnitude > 1 ? at : Vector3.Lerp(ankleAt[s], at, 1 - Mathf.Exp(-30 * dt)); foots[s] = ankleAt[s]; low = Mathf.Min(low, foots[s].y - ankle);
             }
-            float breathe = Mathf.Sin(time * (1.5f + tired * 3)) * (.6f + tired), tremble = load > .75f ? Mathf.Sin(time * 41) * (load - .75f) * .8f : 0, sway = Mathf.Sin(phase) * stand; float hy = hipY - crouch - .012f, L = (thighL + shinL) * .997f;
-            hipSway = Vector3.Lerp(hipSway, r * -sway * .018f - f * (crouch * .42f + lean * .0016f), snap ? 1 : 1 - Mathf.Exp(-14 * dt)); Vector3 hip = feet + hipSway; float top = feet.y + hy;
-            Quaternion hipRot = rot * Quaternion.Euler(lean * .35f, sway * 5, sway * 2.2f), chest = rot * Quaternion.Euler(lean + breathe * .5f + tremble, -sway * 6, -sway * 1.2f); float[] bend = { .15f, .35f, .6f, .85f, 1 }; Vector3 flat = hip, shift = Vector3.zero;
+            float breathe = Mathf.Sin(time * (1.5f + tired * 3)) * (.6f + tired), tremble = load > .75f ? Mathf.Sin(time * 41) * (load - .75f) * .8f : 0, sway = Mathf.Cos((phase - .31f) * 6.28319f) * stand, twist = Mathf.Cos(phase * 6.28319f) * stand * Mathf.Lerp(.4f, 1, brisk), bob = Mathf.Cos((phase - .31f) * 12.56637f) * stand * brisk * .011f, shiftW = Mathf.Sin(time * .52f) * .018f * (1 - stand) * (1 - grab); float hy = hipY - crouch - .012f - .014f * stand + bob, L = (thighL + shinL) * .997f;
+            hipSway = Vector3.Lerp(hipSway, r * (shiftW - sway * .02f) - f * (crouch * .42f + lean * .0016f), snap ? 1 : 1 - Mathf.Exp(-14 * dt)); Vector3 hip = feet + hipSway; float top = feet.y + hy;
+            Quaternion hipRot = rot * Quaternion.Euler(lean * .35f, twist * 6, sway * 2.6f + shiftW * 90), chest = rot * Quaternion.Euler(lean + breathe * .5f + tremble + bob * 70, -twist * Mathf.Lerp(7, 2, grab), -sway * 1.6f - shiftW * 60); float[] bend = { .15f, .35f, .6f, .85f, 1 }; Vector3 flat = hip, shift = Vector3.zero;
             // Kol yetmiyorsa gövde eşyaya doğru kayar; ayaklar yerinde kalır.
             for (int pass = 0; pass < 7; pass++)
             {
@@ -94,13 +101,20 @@ namespace Hamal.Core
             Set(neck0, Quaternion.Slerp(chest, tilt, .3f)); Set(neck0 + 1, Quaternion.Slerp(chest, tilt, .55f)); Set(neck0 + 2, Quaternion.Slerp(chest, tilt, .8f)); Set(head, tilt); for (int s = 0; s < 2; s++) { var g = dir.sqrMagnitude > .05f ? Quaternion.LookRotation(lookAt - (P[head] + tilt * (J[eye[s]] - J[head])), Vector3.up) : tilt; Set(eye[s], Quaternion.RotateTowards(tilt, g, 20)); }
             for (int s = 0; s < 2; s++)
             {
-                float m = s * 2 - 1; Leg(s, foots[s], f + r * m * .16f, rot * Quaternion.Euler(heel[s], m * 7, 0)); var free = new HandHold(); float ph = phase + s * Mathf.PI, swing = Mathf.Cos(ph) * stand;
-                // Serbest kol: omuzdan sarkar, karşı bacakla sallanır.
-                var shoulder = P[spine0 + 4] + chest * (J[arm[s]] - J[spine0 + 4]); var down = rot * Quaternion.Euler(swing * (16 + 9 * Mathf.Clamp01(speed / 3)) - 4, 0, m * 5) * Vector3.down; var bendF = f * (.045f + .06f * stand + Mathf.Max(0, -swing) * .07f * Mathf.Clamp01(speed / 2)); free.Pos = shoulder + down * ((armL + foreL) * .975f + .09f) + bendF; free.Fingers = (down + f * .28f).normalized; free.Palm = (-r * m + f * -.25f).normalized; free.Curl = .32f;
+                float m = s * 2 - 1; Leg(s, foots[s], f + r * m * .16f, rot * Quaternion.Euler(heel[s], m * 7, 0)); var free = new HandHold(); float swing = -Mathf.Cos((phase + s * .5f - .045f) * 6.28319f) * stand * brisk * (s == 0 ? 1 : .86f) * (1 + .1f * Mathf.Sin(time * .41f + s * 2));
+                // Serbest kol: omuzdan gevşek sarkar, karşı bacakla sallanır; öne giderken dirsek bükülür.
+                var shoulder = P[spine0 + 4] + chest * (J[arm[s]] - J[spine0 + 4]); float flex = 14 + brisk * stand * 6 + Mathf.Max(0, swing) * 20 + run * 48, ang = 3 + swing * (swing > 0 ? 19 : 15) * (1 + run * .4f) + flex * .5f, dist = Mathf.Sqrt(armL * armL + foreL * foreL + 2 * armL * foreL * Mathf.Cos(flex * Mathf.Deg2Rad)); var down = rot * Quaternion.Euler(-ang, 0, m * (6 - Mathf.Max(0, swing) * 5)) * Vector3.down; free.Pos = shoulder + down * (dist + .085f); free.Fingers = (down + f * .28f).normalized; free.Palm = (-r * m + f * -.25f).normalized; free.Curl = .32f;
                 if (hands != null) last[s] = hands[s]; var hh = free; if (grab > .01f) { var g = last[s]; hh.Pos = Vector3.Lerp(free.Pos, g.Pos, grab); hh.Palm = Vector3.Lerp(free.Palm, g.Palm, grab); hh.Fingers = Vector3.Lerp(free.Fingers, g.Fingers, grab); hh.Curl = Mathf.Lerp(free.Curl, g.Curl, grab); }
                 Arm(s, chest, rot, hh, hands != null ? load : 0);
             }
             blinkT -= dt; if (blinkT < -.16f) blinkT = 1.8f + Mathf.Repeat(time * 7.31f, 3.2f); Blink = blinkT < 0 ? Mathf.Sin(-blinkT / .16f * Mathf.PI) : 0; Strain = Mathf.Lerp(Strain, hands != null ? Mathf.Clamp01((load - .35f) * 1.8f) : tired * .25f, 1 - Mathf.Exp(-5 * dt));
+        }
+
+        /// Soluklanma: öne eğilip elleri dizlerin üstüne koyar.
+        readonly HandHold[] knees = new HandHold[2];
+        public HandHold[] Knees(Vector3 feet, float yaw)
+        {
+            var q = Quaternion.Euler(0, yaw, 0); for (int s = 0; s < 2; s++) { float m = s * 2 - 1; knees[s] = new HandHold { Pos = feet + q * new Vector3(m * .13f, .55f, .2f), Palm = q * new Vector3(0, -.75f, -.65f).normalized, Fingers = q * new Vector3(-m * .25f, -.6f, .75f).normalized, Curl = .3f }; } return knees;
         }
 
         void Set(int i, Quaternion q) { int p = D.Parent[i]; R[i] = q; P[i] = P[p] + R[p] * (D.Joint[i] - D.Joint[p]); }

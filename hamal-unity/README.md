@@ -13,9 +13,12 @@ Nakliyeci olduğun bir fizik oyunu: eşyayı kamyonetten iki elinle alır, dar a
 | | |
 |---|---|
 | Yürü / koş | WASD / Shift (elinde eşya varken Shift yavaşlatır) |
-| Tut / bırak, düğmeye bas | E ya da sol tık |
+| Eğilip tut, düğmeye bas | E ya da sol tık |
+| Eğilerek yavaşça bırak | E (bir kez; eğilirken ikinci basış eşyayı düşürür) |
+| Dinlen | G (eşyayla da, merdivende de) |
 | Eşyayı kaldır / indir | Boşluk / sol Ctrl ya da tekerlek |
 | Eşyayı çevir | Sağ tık + fare; Q R Z X C çeyrek tur, T düzelt |
+| Eşyayla dönme | Fare yalnızca kamerayı çevirir; adam W ile ilerlerken baktığın yöne döner |
 | Çırağı çağır | F |
 | Birinci / üçüncü şahıs | V |
 | Duraklat | Esc |
@@ -25,6 +28,9 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 ## İçinde ne var
 
 - **Gerçek taşıma:** her el eşyaya ayrı kuvvet uygular. Ağır eşya sarkar, sürünür, elden kayar; dayanıklılık yüke göre tükenir. Çırak öbür uçtan tutunca yük bölünür.
+- **Bel ağrısı:** zorlanan hamalın beli ağrır ve yavaşlar; dinlenince geçer. Dinlenmeden de gidilebilir.
+- **Ev sahipleri:** her işte beş kadından biri evdedir (ikisi yeni evli); karşılar, yer gösterir, hasara tepki verir.
+- **Hasar:** sert düşen koli gerçekten ezilir; temas uyarısı değen tarafı ve ne yapılacağını yazar.
 - **Her işte yeni bina:** kat, daire planı, merdiven ve eşya listesi üretilir; her eşyanın o binadan geçtiği önceden denetlenir.
 - **Şirket:** iş teklifleri, depozito, hasar kesintisi, ün, 8 dalda geliştirme.
 - **Zorluklar:** gece, yağmur, acele iş, kedi, elektrik kesintisi, evden taşıma.
@@ -47,4 +53,4 @@ Sonuncusu oyunun ağlarını tarayıcıda çizer; `Goruntuler~` içindeki resiml
 
 ## Kaynaklar
 
-İnsan modeli, kıyafet ve dokular MakeHuman'dan (CC0), npm'deki `ara3d-data` 1.4.0 paketi aracılığıyla alındı ve `Tools~/Humans/build.py` ile işlendi. Diğer bütün modeller, desenler ve sesler kodla üretilir.
+İnsan modeli, kıyafet ve dokular MakeHuman'dan (CC0), npm'deki `ara3d-data` 1.4.0 paketi aracılığıyla alındı ve `Tools~/Humans/build.py` ile işlendi. Kanepe, koltuk, sandalye, sehpa, raf, saksı, tablo gibi hazır eşya modelleri Poly Haven'dan (CC0), npm'deki `fitout-assets` 1.2.0 paketi aracılığıyla alındı ve `Tools~/Models/build.mjs` ile işlendi. Diğer bütün modeller, desenler ve sesler kodla üretilir.
