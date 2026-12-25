@@ -20,7 +20,10 @@ Nakliyeci olduğun bir fizik oyunu: eşyayı kamyonetten iki elinle alır, dar a
 | Eşyayı çevir | Sağ tık + fare; Q R Z X C çeyrek tur, T düzelt |
 | Eşyayla dönme | Fare yalnızca kamerayı çevirir; adam W ile ilerlerken baktığın yöne döner |
 | Çırağı çağır | F |
+| Yerdeki eşyayı it | Elin boşken eşyaya doğru yürümeyi sürdür |
 | Birinci / üçüncü şahıs | V |
+| Serbest kamera | K; WASD uçar, Boşluk / Ctrl yükselip alçalır, Shift hızlanır, H yazıları gizler |
+| Ek görevi geri çevir | N |
 | Duraklat | Esc |
 
 Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
@@ -28,6 +31,10 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 ## İçinde ne var
 
 - **Gerçek taşıma:** her el eşyaya ayrı kuvvet uygular. Ağır eşya sarkar, sürünür, elden kayar; dayanıklılık yüke göre tükenir. Çırak öbür uçtan tutunca yük bölünür.
+- **Tutma noktaları:** her eşyanın 24 duruşu için elin gerçekten kavrayabileceği kenar, alt yüz ve kulplar modelden önceden bulunur (`Resources/Grips.bytes`).
+- **Kolay teslim:** eşyayı yeşil yerin yaklaşık bir metre yakınına bırakmak yeter; yönü ne olursa olsun kendisi yerleşir.
+- **Ek görevler:** 2. günden sonra ev sahibi evdeki bir eşyayı başka odaya taşımanı ister, ayrıca öder.
+- **Bölüm seç (deneme):** ana menüde 12 bölümün hepsi açıktır; burada oynamak kaydı değiştirmez.
 - **Bel ağrısı:** zorlanan hamalın beli ağrır ve yavaşlar; dinlenince geçer. Dinlenmeden de gidilebilir.
 - **Ev sahipleri:** her işte beş kadından biri evdedir (ikisi yeni evli); karşılar, yer gösterir, hasara tepki verir.
 - **Hasar:** sert düşen koli gerçekten ezilir; temas uyarısı değen tarafı ve ne yapılacağını yazar.
@@ -41,6 +48,11 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 
 ```bash
 cd "Tools~/CoreTests" && dotnet run
+```
+Tutma noktalarını yeniden bulmak (eşya modeli değişince):
+
+```bash
+cd "Tools~/CoreTests" && dotnet run -- grips
 ```
 ```bash
 python3 "Tools~/ShaderCheck/check.py" "<Unity>/Editor/Data/CGIncludes"

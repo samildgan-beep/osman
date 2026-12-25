@@ -69,7 +69,7 @@ namespace Hamal
         public static void Create(Transform parent, string who, Vector3 at, float yaw, string carry)
         {
             var g = new GameObject(who); g.transform.SetParent(parent, false); var e = g.AddComponent<Extra>(); RaycastHit h; Physics.SyncTransforms(); if (Physics.Raycast(at + Vector3.up * 2, Vector3.down, out h, 4, 1 << Layers.World)) at.y = h.point.y; e.at = at; e.yaw = yaw; e.rig = g.AddComponent<HumanRig>(); e.rig.Build(who);
-            if (carry == null) return; var d = ItemCatalog.Get(carry); e.item = new GameObject(carry).transform; e.item.SetParent(parent, false); ArtKit.Item(d, e.item, .006f); var q = Quaternion.Euler(0, yaw, 0); e.item.SetPositionAndRotation(at + q * new Vector3(0, 1.05f, .34f + d.Size.z / 2), q); for (int i = 0; i < 2; i++) e.local[i] = CarryMath.Hold(d.Size / 2, i * 2 - 1);
+            if (carry == null) return; var d = ItemCatalog.Get(carry); e.item = new GameObject(carry).transform; e.item.SetParent(parent, false); ArtKit.Item(d, e.item, .006f); var q = Quaternion.Euler(0, yaw, 0); e.item.SetPositionAndRotation(at + q * new Vector3(0, 1.05f, .34f + d.Size.z / 2), q); for (int i = 0; i < 2; i++) e.local[i] = GripTable.Hold(d, GripTable.Nearest(Quaternion.identity), i);
         }
         void LateUpdate()
         {

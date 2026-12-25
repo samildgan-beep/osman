@@ -8,7 +8,7 @@ namespace Hamal.Core
 
     public sealed class Contract
     {
-        public int Seed, Floor, Pay, Deposit;
+        public int Seed, Floor, Pay, Deposit, Day;
         public float Tight, ParTime;
         public Mod Mods;
         public string Address; public int Host;
@@ -64,7 +64,7 @@ namespace Hamal.Core
 
     public sealed class JobResult
     {
-        public int Base, TimeBonus, CareBonus, DamageCost, BuildingCost, Total, Xp, Stars;
+        public int Extra, Base, TimeBonus, CareBonus, DamageCost, BuildingCost, Total, Xp, Stars;
         public float Seconds, Condition; public int Delivered, Count;
     }
 
@@ -99,6 +99,14 @@ namespace Hamal.Core
 
         static readonly string[] Apts = { "Hicret Apt.", "Huzur Apt.", "Çınar Apt.", "Yıldız Apt.", "Güven Apt.", "Lale Apt.", "Bahar Apt.", "Umut Apt." };
 
+        public const int Chapters = 12;
+        /// Deneme bölümü: ün, para ve gün şartı olmadan istenen bölümün işlerini açar. Kendi kaydı değişmez.
+        public static Save Trial(Save s, int chapter, bool gear)
+        {
+            int rep = Mathf.Min(chapter - 1, 11); var t = new Save { Day = chapter, Xp = rep * rep * 60 + 1, Seed = 20261, Money = s.Money, Tips = s.Tips, Language = s.Language, Volume = s.Volume, Sensitivity = s.Sensitivity, InvertY = s.InvertY, LeftHanded = s.LeftHanded };
+            for (int i = 0; i < t.Levels.Length; i++) t.Levels[i] = gear ? Upgrades[i].Max : s.Levels[i]; return t;
+        }
+
         /// Günün üç işi: kolay, orta, zor. Aynı kayıt her açılışta aynı teklifleri görür.
         public static List<Contract> Offers(Save s)
         {
@@ -115,7 +123,7 @@ namespace Hamal.Core
         static Contract Roll(Save s, int slot, Rng r)
         {
             int rep = s.Rep;
-            var c = new Contract { Seed = (int)(r.Next() & 0x3FFFFFFF), Host = (s.Day - 1 + slot * 2) % Hostess.All.Length, Address = r.Pick(Apts) + " No:" + r.Int(1, 60) };
+            var c = new Contract { Seed = (int)(r.Next() & 0x3FFFFFFF), Day = s.Day, Host = (s.Day - 1 + slot * 2) % Hostess.All.Length, Address = r.Pick(Apts) + " No:" + r.Int(1, 60) };
             c.Floor = Mathf.Clamp(slot + r.Int(0, 2) + rep / 4 - (rep == 0 ? 1 : 0), 0, 5);
             c.Tight = Mathf.Clamp01(.1f + rep * .07f + slot * .15f);
             var pool = ItemCatalog.All.FindAll(d => d.MinRep <= rep + slot && CanLift(s, d));
@@ -139,9 +147,9 @@ namespace Hamal.Core
         }
 
         /// conditions: teslim edilen her eşyanın sağlamlığı (0..1).
-        public static JobResult Settle(Contract c, IList<float> conditions, float seconds, int buildingCost)
+        public static JobResult Settle(Contract c, IList<float> conditions, float seconds, int buildingCost, int extra = 0)
         {
-            var r = new JobResult { Delivered = conditions.Count, Count = c.Items.Count, Seconds = seconds };
+            var r = new JobResult { Extra = extra, Delivered = conditions.Count, Count = c.Items.Count, Seconds = seconds };
             float sum = 0; foreach (float q in conditions) sum += Mathf.Clamp01(q);
             r.Condition = conditions.Count == 0 ? 0 : sum / conditions.Count;
             r.Base = Mathf.RoundToInt(c.Pay * (float)r.Delivered / r.Count);
@@ -150,7 +158,7 @@ namespace Hamal.Core
             bool all = r.Delivered == r.Count;
             if (all && seconds < c.ParTime) r.TimeBonus = Mathf.RoundToInt(c.Pay * .25f * (1 - .5f * seconds / c.ParTime));
             if (all && r.Condition > .95f && buildingCost == 0) r.CareBonus = Mathf.RoundToInt(c.Pay * .2f);
-            r.Total = Mathf.Max(0, r.Base + r.TimeBonus + r.CareBonus - r.DamageCost - r.BuildingCost);
+            r.Total = Mathf.Max(0, r.Extra + r.Base + r.TimeBonus + r.CareBonus - r.DamageCost - r.BuildingCost);
             r.Stars = !all ? 0 : 1 + (r.Condition > .85f && buildingCost < c.Pay * .15f ? 1 : 0) + (seconds < c.ParTime ? 1 : 0);
             r.Xp = r.Delivered * 18 + r.Stars * 22 + c.Floor * r.Delivered * 5;
             return r;

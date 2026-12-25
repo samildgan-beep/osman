@@ -233,7 +233,8 @@ def suit(out, col, shirt):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     a = human('usta', dict(age=.42, muscle=.72, weight=.66, height=.5, prop=.35), {'stomach/stomach-pregnant-incr': .22, 'nose/nose-hump-incr': .55, 'nose/nose-scale-depth-incr': .25, 'chin/chin-width-incr': .3, 'head/head-fat-incr': .25, 'neck/neck-scale-horiz-incr': .2}, 1.75, 'short02', 'eyebrow008', 'shoes02', True)
-    b = human('cirak', dict(age=.04, muscle=.62, weight=.45, height=.6, prop=.5), {'nose/nose-hump-incr': .2, 'head/head-oval': .3, '*'.join(['cheek/', '-cheek-bones-incr']): .3}, 1.8, 'short04', 'eyebrow001', 'shoes01', False)
+    thin = {f'armslegs/*-{x}-scale-horiz-decr': k for x, k in (('upperarm', .45), ('lowerarm', .35), ('upperleg', .4), ('lowerleg', .4))}   # çırak: kısa boylu, sıska
+    b = human('cirak', dict(age=.02, muscle=.22, weight=.04, height=.42, prop=.4), {**thin, 'torso/torso-scale-horiz-decr': .55, 'torso/torso-scale-depth-decr': .4, 'torso/torso-muscle-pectoral-decr': .5, 'torso/torso-muscle-dorsi-decr': .6, 'armslegs/*-upperarm-shoulder-muscle-decr': .6, 'hip/hip-scale-horiz-decr': .35, 'neck/neck-scale-horiz-decr': .4, 'nose/nose-hump-incr': .2, 'head/head-oval': .5, 'cheek/*-cheek-bones-incr': .5, 'cheek/*-cheek-volume-decr': .8}, 1.62, 'short04', 'eyebrow001', 'shoes01', False)
     skin('skin_middleage_caucasian_male.jpg', a, 'skin_usta.jpg', [.93, .83, .76]); skin('skin_young_caucasian_male.jpg', b, 'skin_cirak.jpg', [.95, .88, .83])
     suit('suit_usta.jpg', [.13, .19, .32], [.47, .13, .1]); suit('suit_cirak.jpg', [.42, .27, .12], [.8, .78, .7]); save(tex('outfit_male_worksuit01_normal.jpg').convert('RGB'), 'suitn_usta.jpg')
     for i, who in (('02', 'usta'), ('01', 'cirak')): save(tex(f'outfit_shoes{i}.jpg').convert('RGB'), f'shoes_{who}.jpg')

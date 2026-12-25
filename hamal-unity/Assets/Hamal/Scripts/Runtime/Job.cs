@@ -12,7 +12,10 @@ namespace Hamal
         /// Son temas: hangi taraf, nerede, ne kadar zarar
         public Side TouchSide; public Vector3 TouchAt; public float TouchUntil, TouchLoss; public int TouchCost;
         readonly List<Light> lamps = new List<Light>(); readonly Dictionary<Spot, GameObject> ghosts = new Dictionary<Spot, GameObject>(); Light sun; Material ghostMat, sky; ReflectionProbe probe; ParticleSystem rain; float tick, done;
-        public int Delivered { get { return Items.FindAll(i => i.Delivered).Count; } }
+        public int Delivered { get { return Items.FindAll(i => i.Delivered && !i.Extra).Count; } } public int Count { get { return Items.FindAll(i => !i.Extra).Count; } }
+        /// Yeşil yerler: işin eşyaları ve açılan ek görevler
+        public readonly List<Spot> Goals = new List<Spot>(); public List<Errand> Errands = new List<Errand>(); public int Asked, ErrandPay; readonly List<ItemBody> favours = new List<ItemBody>(); float ask, warn;
+        public ItemBody Favour { get { return Asked > 0 && !favours[Asked - 1].Delivered && !refused ? favours[Asked - 1] : null; } } bool refused;
         public bool Dark { get { return C.Has(Mod.Night) || C.Has(Mod.Blackout) || StairLight <= 0; } }
 
         public static Job Create(Contract c, Save s, bool showcase)
@@ -33,12 +36,18 @@ namespace Hamal
             var from = C.Has(Mod.MoveOut) ? Plan.Spots : Plan.TruckSpots; foreach (var p in from) Items.Add(ItemBody.Create(this, ItemCatalog.Get(p.Item), p.Pos, p.Yaw));
             if (!C.Has(Mod.MoveOut) && !Showcase)
             {
-                ghostMat = Mats.Ghost(new Color(.25f, 1, .55f)); foreach (var p in Plan.Spots) { var d = ItemCatalog.Get(p.Item); GameObject g; if (d.Art) { g = new GameObject("Hedef " + d.Id); g.transform.SetParent(transform, false); ArtKit.Build(d.Id, g.transform, ghostMat); } else { var k = new MeshKit(); foreach (var b in ItemCatalog.Model(d)) k.Box(b.C, b.S, Quaternion.identity, Color.white, .01f); g = k.Object("Hedef " + d.Id, transform, ghostMat); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } g.transform.SetPositionAndRotation(p.Pos, Quaternion.Euler(0, p.Yaw, 0)); ghosts[p] = g; }
+                ghostMat = Mats.Ghost(new Color(.25f, 1, .55f)); foreach (var p in Plan.Spots) Goal(p);
+                Errands = Errand.For(C, Plan); foreach (var e in Errands) { var b = ItemBody.Create(this, e.Item, e.From.Pos, e.From.Yaw); b.Extra = true; Items.Add(b); favours.Add(b); }
             }
             foreach (var p in Plan.Props) Decor(p); foreach (var q in Plan.Decor) ArtKit.Decor(q, transform); if (C.Has(Mod.Cat)) Cat.Create(this);
             if (Showcase) { Extra.Create(transform, "usta", new Vector3(Plan.SW / 2 + 1.9f, 0, -2.2f), 195, null); Extra.Create(transform, "cirak", new Vector3(Plan.SW / 2 + 3.1f, 0, -1.7f), 215, "box"); Extra.Create(transform, C.Lady.Id, new Vector3(Plan.SW / 2 + .2f, 0, -1.3f), 185, null); return; }
             Player = Player.Create(this); if (Save.HasPartner) Partner = Partner.Create(this, Player); Lady = Host.Create(this); if (Save.Tip(0)) Game.I.Card(0); if (Save.Tip(1)) Game.I.Card(1);
             Say(C.Has(Mod.MoveOut) ? L.T("Dairedeki eşyaları kamyonete taşı.", "Move everything from the flat into the truck.") : L.T("Eşyaları kamyonetten al, " + (C.Floor == 0 ? "zemin kattaki" : C.Floor + ". kattaki") + " yeşil yerlerine koy.", "Take the items from the truck to the green spots on floor " + C.Floor + "."), false); MessageUntil = Time.time + 9;
+        }
+
+        void Goal(Spot p)
+        {
+            Goals.Add(p); var d = ItemCatalog.Get(p.Item); GameObject g; if (d.Art) { g = new GameObject("Hedef " + d.Id); g.transform.SetParent(transform, false); ArtKit.Build(d.Id, g.transform, ghostMat); } else { var k = new MeshKit(); foreach (var b in ItemCatalog.Model(d)) k.Box(b.C, b.S, Quaternion.identity, Color.white, .01f); g = k.Object("Hedef " + d.Id, transform, ghostMat); g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } g.transform.SetPositionAndRotation(p.Pos, Quaternion.Euler(0, p.Yaw, 0)); ghosts[p] = g;
         }
 
         void Lighting()
@@ -91,10 +100,10 @@ namespace Hamal
                 int rank = near.IndexOf(i); float d = (lamps[i].transform.position - eye).magnitude, f = Plan.Lamps[i].Stair && StairLight < 4 && StairLight > 0 ? (Mathf.PerlinNoise(Time.time * 9, i) > .4f ? 1 : .5f) : 1;
                 float want = rank >= 0 && rank < LampLimit ? 2 * f * Mathf.Clamp01((11 - d) / 2.5f) : 0; lamps[i].intensity = power ? Mathf.MoveTowards(lamps[i].intensity, want, Time.deltaTime * 14) : 0; lamps[i].enabled = lamps[i].intensity > .01f;
             }
-            if (Showcase) return; Seconds += Time.deltaTime;
+            if (Showcase) return; if (!Game.I.Free) Seconds += Time.deltaTime;
             if (C.Has(Mod.Rain)) { if (!rain) rain = Fx.Rain(transform); rain.transform.position = new Vector3(cam.transform.position.x, Mathf.Max(18, cam.transform.position.y + 8), Mathf.Min(cam.transform.position.z, -3)); }
             foreach (var it in Items) Deliver(it);
-            if (Delivered == Items.Count) { done += Time.deltaTime; if (done > 1.6f && Finished != null) { var f = Finished; Finished = null; f(); } } else done = 0;
+            Favours(); if (Delivered == Count && (Asked == Errands.Count && !Favour || refused)) { done += Time.deltaTime; if (done > 1.6f && Finished != null) { var f = Finished; Finished = null; f(); } } else done = 0;
         }
 
         void Deliver(ItemBody it)
@@ -103,18 +112,37 @@ namespace Hamal
             bool still = Compat.Vel(it.Body).sqrMagnitude < .02f && it.Body.angularVelocity.sqrMagnitude < .05f;
             if (C.Has(Mod.MoveOut)) { bool inside = still && Plan.InTruck(it.transform.position); if (inside && !it.Delivered) Celebrate(it); it.Delivered = inside; return; }
             if (it.Delivered || !still) return;
-            foreach (var s in Plan.Spots)
-            {
-                if (s.Item != it.Def.Id || Items.Exists(o => o != it && o.Goal == s)) continue; var d = it.transform.position - s.Pos; if (Mathf.Abs(d.y) > .15f || new Vector2(d.x, d.z).magnitude > .4f || it.transform.up.y < .95f || Quaternion.Angle(it.transform.rotation, Quaternion.Euler(0, s.Yaw, 0)) > 28) continue;
-                it.Goal = s; it.Delivered = true; it.Body.isKinematic = true; Celebrate(it); StartCoroutine(Settle(it, s)); return;
-            }
+            // Yeşil yere yakın bırakmak yeter: yönü, yatıklığı önemli değildir; en yakın boş yere kendisi yerleşir
+            Spot best = null; float near = 1e9f; foreach (var s in Goals) if (Fits(it, s)) { float d = (it.transform.position - s.Pos).sqrMagnitude; if (d < near) { near = d; best = s; } }
+            if (best == null) return; foreach (var c in Physics.OverlapBox(best.Pos, it.Def.Size * .44f, Quaternion.Euler(0, best.Yaw, 0), 1 << Layers.Item)) if (c != it.Col) { if (Time.time > warn) { warn = Time.time + 6; Say(L.T("Yeşil yerde başka bir eşya duruyor, önce onu çek.", "Another item is on the green spot. Move it first."), true); } return; }
+            it.Goal = best; it.Delivered = true; it.Body.isKinematic = true; Player.Pass(it); if (Partner) Partner.Pass(it); Celebrate(it); StartCoroutine(Settle(it, best));
         }
-        System.Collections.IEnumerator Settle(ItemBody it, Spot s) { var p = it.transform.position; var q = it.transform.rotation; for (float t = 0; t < 1 && it.Delivered; t += Time.deltaTime * 3) { float k = Mathf.SmoothStep(0, 1, t); it.transform.SetPositionAndRotation(Vector3.Lerp(p, s.Pos, k), Quaternion.Slerp(q, Quaternion.Euler(0, s.Yaw, 0), k)); yield return null; } }
-        void Celebrate(ItemBody it) { ghostsRefresh = true; HostSay(Items.TrueForAll(i => i == it || i.Delivered) ? Talk.Bye : Talk.Done); Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
-        bool ghostsRefresh;
-        void LateUpdate() { if (!ghostsRefresh && Player && !Player.Item) return; ghostsRefresh = false; foreach (var g in ghosts) { bool free = !Items.Exists(i => i.Goal == g.Key); bool hot = !Player || !Player.Item || Player.Item.Def.Id == g.Key.Item; g.Value.SetActive(free && hot); } }
+        /// Eşya bu yeşil yere bırakılabilir mi? Arada duvar varsa sayılmaz.
+        bool Fits(ItemBody it, Spot s)
+        {
+            if (s.Item != it.Def.Id || !Delivery.Near(it.transform.position, it.Def.Size, s) || Items.Exists(o => o != it && o.Goal == s)) return false; var d = it.transform.position - s.Pos; d.y = 0; Vector3 up = Vector3.up * .25f; return d.magnitude < .45f || !Physics.Linecast(it.transform.position + up, s.Pos + up, 1 << Layers.World);
+        }
+        /// Elindeki eşya şu an bırakılsa teslim olur mu?
+        public bool InZone { get; private set; }
 
-        public JobResult Result() { var q = new List<float>(); foreach (var i in Items) if (i.Delivered) q.Add(i.Condition); return Company.Settle(C, q, Seconds, BuildingCost); }
+        public void Refuse() { if (!Favour || Player.Item == Favour) return; refused = true; ghostsRefresh = true; Say(L.T("Ek görevi geri çevirdin.", "You turned the favour down."), false); }
+        /// İlk teslimden sonra, el boşken ev sahibi ek ricada bulunur; N ile geri çevrilebilir.
+        void Favours()
+        {
+            if (GameInput.No) Refuse();
+            if (refused || Asked >= Errands.Count || Favour || Player.Item || Delivered < Mathf.Min(Asked + 1, Count) || Delivered < Count && !HostPath.InFlat(Plan, Player.FeetNow)) { ask = 0; return; }
+            if ((ask += Time.deltaTime) < 3) return; ask = 0; var e = Errands[Asked]; favours[Asked].Open = true; Asked++; Goal(e.To); ghostsRefresh = true; Lady.Ask(e.Ask); Sfx.Ui("click"); Say(L.T("Ek görev: ", "Extra task: ") + e.Item.Name + " → " + Errand.Place(e.To.Room) + "  +" + e.Pay + " ₺", false); MessageUntil = Time.time + 7;
+        }
+        System.Collections.IEnumerator Settle(ItemBody it, Spot s) { var p = it.transform.position; var q = it.transform.rotation; float lift = .04f + (1 - Mathf.Clamp01(it.transform.up.y)) * .3f; for (float t = 0; t < 1 && it.Delivered; t += Time.deltaTime * 3) { float k = Mathf.SmoothStep(0, 1, t); it.transform.SetPositionAndRotation(Vector3.Lerp(p, s.Pos, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * lift), Quaternion.Slerp(q, Quaternion.Euler(0, s.Yaw, 0), k)); yield return null; } }
+        void Celebrate(ItemBody it) { ghostsRefresh = true; if (it.Extra) { int pay = Mathf.RoundToInt(Errands[favours.IndexOf(it)].Pay * it.Condition); ErrandPay += pay; ask = 0; } HostSay(Items.TrueForAll(i => i == it || i.Delivered) ? Talk.Bye : Talk.Done); Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
+        bool ghostsRefresh;
+        void LateUpdate()
+        {
+            InZone = Player && Player.Item && Goals.Exists(g => Fits(Player.Item, g)); if (ghostMat) { ghostMat.SetFloat("_Alpha", InZone ? .42f : .16f); ghostMat.SetColor("_Tint", InZone ? new Color(.55f, 1, .25f) : new Color(.25f, 1, .55f)); }
+            if (!ghostsRefresh && Player && !Player.Item) return; ghostsRefresh = false; foreach (var g in ghosts) { bool free = !Items.Exists(i => i.Goal == g.Key); bool hot = !Player || !Player.Item || Player.Item.Def.Id == g.Key.Item; bool open = !refused || Plan.Spots.Contains(g.Key); g.Value.SetActive(free && hot && open); }
+        }
+
+        public JobResult Result() { var q = new List<float>(); foreach (var i in Items) if (i.Delivered && !i.Extra) q.Add(i.Condition); return Company.Settle(C, q, Seconds, BuildingCost, ErrandPay); }
         void OnDestroy() { if (sky) Destroy(sky); if (ghostMat) Destroy(ghostMat); }
     }
 

@@ -6,7 +6,8 @@ namespace Hamal
     /// Gerçek katı cisim olan eşya: çarpma, sürtünme, devrilme fizik motorundan gelir.
     public sealed class ItemBody : MonoBehaviour
     {
-        public ItemDef Def; public Rigidbody Body; public Collider Col; public float Condition = 1; public int Carriers; public bool Delivered, Broken; public Spot Goal; public float LastHit = -9;
+        public ItemDef Def; public Rigidbody Body; public Collider Col; public float Condition = 1; public int Carriers; public bool Delivered, Broken; /// Ek görev eşyası; Open olana dek tutulamaz
+        public bool Extra, Open; public Spot Goal; public float LastHit = -9;
         Job job; float born, scrape, slump; bool cut;
 
         public static ItemBody Create(Job job, ItemDef d, Vector3 pos, float yaw)

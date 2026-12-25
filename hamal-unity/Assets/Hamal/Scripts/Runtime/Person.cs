@@ -7,7 +7,7 @@ namespace Hamal
     public class Person : MonoBehaviour
     {
         public CharacterController Cc; public HumanRig Rig; public Job Job; public ItemBody Item;
-        public float Yaw, Load, Stamina = 100, StaminaMax = 100, Strength = 430; public Vector3 Vel; public float Slippery; public bool Resting;
+        public float Yaw, Load, Stamina = 100, StaminaMax = 100, Strength = 430; public Vector3 Vel; public float Slippery; public bool Resting, Pushing; int held = -1; ItemBody heldItem;
         protected Vector3 prev, cur; protected float fall, gasp; bool posed; protected readonly Vector3[] grip = new Vector3[2]; protected readonly HandHold[] hold = new HandHold[2], hands = new HandHold[2];
         public Vector3 Feet { get { return Vector3.Lerp(prev, cur, Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime)); } }
         public Vector3 FeetNow { get { return cur; } }
@@ -41,13 +41,15 @@ namespace Hamal
             Load = Mathf.Lerp(Load, used / Strength, 1 - Mathf.Exp(-8 * dt));
         }
 
-        protected void Tire(float dt) { if (!Item) Load = Mathf.MoveTowards(Load, 0, dt * 2); Stamina = Mathf.Clamp(Stamina + CarryMath.StaminaRate(Item ? Load : 0, Vel.magnitude > .3f) * dt, 0, StaminaMax); }
+        protected void Tire(float dt) { if (!Item && !Pushing) Load = Mathf.MoveTowards(Load, 0, dt * 2); Stamina = Mathf.Clamp(Stamina + CarryMath.StaminaRate(Item || Pushing ? Load : 0, Vel.magnitude > .3f) * dt, 0, StaminaMax); }
 
         protected void Take(ItemBody it) { Item = it; it.Carriers++; it.Body.WakeUp(); Physics.IgnoreCollision(Cc, it.Col, true); }
         public virtual void Release()
         {
-            if (!Item) return; var it = Item; Item = null; it.Carriers = Mathf.Max(0, it.Carriers - 1); StartCoroutine(Reenable(it));
+            if (!Item) return; var it = Item; Item = null; heldItem = null; it.Carriers = Mathf.Max(0, it.Carriers - 1); StartCoroutine(Reenable(it));
         }
+        /// Eşya yerine kayarken bedenlere çarpmaz.
+        public void Pass(ItemBody it) { Physics.IgnoreCollision(Cc, it.Col, true); StartCoroutine(Reenable(it)); }
         /// Bırakılan eşya bedenle iç içeyse çarpışma, aralık açılınca geri gelir.
         System.Collections.IEnumerator Reenable(ItemBody it)
         {
@@ -58,11 +60,23 @@ namespace Hamal
         protected virtual void LateUpdate()
         {
             float dt = Time.deltaTime; if (dt <= 0) { if (posed) return; dt = .001f; } posed = true; HandHold[] h = null; Vector3 look = Feet + Quaternion.Euler(0, Yaw, 0) * Vector3.forward * 4 + Vector3.up * 1.5f;
-            if (Item) { for (int i = 0; i < 2; i++) hands[i] = hold[i].Turn(Item.transform.rotation, Item.transform.position); h = hands; look = Feet + Quaternion.Euler(0, Yaw, 0) * new Vector3(.5f, 1.35f, 3.5f); }
+            if (Item)
+            {   // Altta kalan el, eşya yere inerken dışarı kayar
+                for (int i = 0; i < 2; i++) { hands[i] = hold[i].Turn(Item.transform.rotation, Item.transform.position); RaycastHit g; if (hands[i].Palm.y > .3f && Physics.Raycast(hands[i].Pos + Vector3.up * .3f, Vector3.down, out g, .6f, 1 << Layers.World)) hands[i] = GripTable.AboveFloor(hands[i], g.point.y); } h = hands; look = Feet + Quaternion.Euler(0, Yaw, 0) * new Vector3(.5f, 1.35f, 3.5f); }
+            if (Pushing) { var b = Brace(); if (b != null) h = b; }
             Rig.Stoop = Resting && !Item; if (Resting && !Item) { h = Rig.Knees(Feet, Yaw); look = Feet + Quaternion.Euler(0, Yaw, 0) * new Vector3(0, .5f, 2.2f); }
             Rig.Pose(Feet, Yaw, Vel, Mathf.Clamp01(Load), Tired, h, look, dt); if (Rig.Strike >= 0 && Cc.isGrounded) Step();
             if (Tired > .72f && (gasp -= Time.deltaTime) < 0) { gasp = Random.Range(1.5f, 2.2f); Sfx.Play("breath", Feet + Vector3.up * 1.5f, .1f + .1f * Tired, Random.Range(.8f, .95f)); }
         }
+        protected virtual HandHold[] Brace() { return null; }
+
+        /// Ellerin görünen yeri: eşyanın önceden bulunmuş tutma noktaları. rel: eşyanın bu kişiye göre dönüşü. Duruş değişince el yeni yere kayar.
+        protected void Seat(Quaternion rel, float dt)
+        {
+            bool fresh = heldItem != Item; if (fresh || held < 0 || Quaternion.Angle(rel, GripTable.Pose(held)) > 52) held = GripTable.Nearest(rel); heldItem = Item; float k = fresh ? 1 : 1 - Mathf.Exp(-9 * dt);
+            for (int i = 0; i < 2; i++) { var g = GripTable.Hold(Item.Def, held, i); hold[i] = new HandHold { Pos = Vector3.Lerp(hold[i].Pos, g.Pos, k), Palm = fresh ? g.Palm : Vector3.Slerp(hold[i].Palm, g.Palm, k), Fingers = fresh ? g.Fingers : Vector3.Slerp(hold[i].Fingers, g.Fingers, k), Curl = Mathf.Lerp(hold[i].Curl, g.Curl, k) }; }
+        }
+
         /// Ses, ayağın gerçekten yere bastığı anda çıkar: evde parke, dışarıda taş.
         void Step() { bool wood = HostPath.InFlat(Job.Plan, cur) && cur.z < Job.Plan.BackZ; Sfx.Play(wood ? "stepwood" : "step", Feet, Mathf.Lerp(.05f, .1f, Mathf.Clamp01(Vel.magnitude / 3.2f)) + Load * .025f, Random.Range(.92f, 1.07f) - Load * .08f); }
     }
@@ -118,7 +132,7 @@ namespace Hamal
             Focus = null; FocusSwitch = -1; if (Item) return; float best = .35f; Vector3 dir = LookRot * Vector3.forward, eye = Eye;
             foreach (var it in Job.Items)
             {
-                if (it.Delivered && !Job.C.Has(Mod.MoveOut)) continue; var near = it.Col.ClosestPoint(eye + Vector3.down * .5f); if (new Vector3(near.x - Feet.x, 0, near.z - Feet.z).magnitude > 1.15f || Mathf.Abs(near.y - Feet.y - 1) > 1.3f) continue;
+                if (it.Delivered && !Job.C.Has(Mod.MoveOut) || it.Extra && !it.Open) continue; var near = it.Col.ClosestPoint(eye + Vector3.down * .5f); if (new Vector3(near.x - Feet.x, 0, near.z - Feet.z).magnitude > 1.15f || Mathf.Abs(near.y - Feet.y - 1) > 1.3f) continue;
                 float score = Vector3.Dot(dir, (it.transform.position - eye).normalized); if (score > best) { best = score; Focus = it; }
             }
             for (int i = 0; i < Job.Plan.Switches.Count; i++) if ((Job.Plan.Switches[i] - eye).magnitude < 1.5f && Vector3.Dot(dir, (Job.Plan.Switches[i] - eye).normalized) > .6f) FocusSwitch = i;
@@ -135,7 +149,7 @@ namespace Hamal
 
         void Regrip()
         {
-            var ext = CarryMath.Extents(Hold, Item.Def.Size); var inv = Quaternion.Inverse(Hold); grip[0] = inv * CarryMath.GripOffset(ext, -1); grip[1] = inv * CarryMath.GripOffset(ext, 1); for (int i = 0; i < 2; i++) hold[i] = CarryMath.Hold(ext, i * 2 - 1).Turn(inv, Vector3.zero);
+            var ext = CarryMath.Extents(Hold, Item.Def.Size); var inv = Quaternion.Inverse(Hold); grip[0] = inv * CarryMath.GripOffset(ext, -1); grip[1] = inv * CarryMath.GripOffset(ext, 1); Seat(Hold, Time.fixedDeltaTime);
         }
 
         public override void Release() { if (Mate && Mate.Item == Item) Mate.Release(); base.Release(); Mode = Grip.Carry; Resting = false; }
@@ -175,7 +189,31 @@ namespace Hamal
                 if (GameInput.Move.y > .1f && Mode != Grip.Rest) Yaw += Mathf.Clamp(turn, -rate * dt, rate * dt);
             }
             else { want *= Resting ? 0 : (GameInput.Run && Stamina > 5 && Back < BackRules.Bad ? 3.6f : 1.95f) * BackRules.Speed(Back); if (want.sqrMagnitude > .01f) Yaw = Mathf.MoveTowardsAngle(Yaw, Quaternion.LookRotation(want).eulerAngles.y, 520 * dt); }
-            Walk(want, dt); if (Item) Carry(dt); Tire(dt); Aches(dt);
+            if (Pushing) want = Vector3.ClampMagnitude(want, PushMath.Speed(lean.Def.Mass) + .1f);
+            touched = null; Walk(want, dt); Push(want, dt); if (Item) Carry(dt); Tire(dt); Aches(dt);
+        }
+
+        // --- Yaslanıp itme: yerdeki eşyaya doğru yürümeyi sürdürünce eller üstüne konur ve eşya kayar.
+        ItemBody touched, lean; Vector3 leanAt; float leanTime, leanGap, rub; readonly HandHold[] brace = new HandHold[2];
+        void OnControllerColliderHit(ControllerColliderHit h) { if (Item || h.normal.y > .5f) return; var it = h.collider.GetComponent<ItemBody>(); if (it && it.Carriers == 0 && !it.Body.isKinematic) { touched = it; leanAt = h.point; } }
+        void Push(Vector3 want, float dt)
+        {
+            bool go = !Item && !Resting && want.magnitude > .4f; if (go && touched) { if (lean != touched) { lean = touched; leanTime = 0; } leanTime += dt; leanGap = 0; } else leanGap += dt;
+            if (!go || !lean || leanGap > .3f || lean.Body.isKinematic) { lean = null; Pushing = false; return; } Pushing = leanTime > .3f; if (!Pushing) return;
+            var b = lean.Body; var dir = want.normalized; float mass = lean.Def.Mass, v = Vector3.Dot(Compat.Vel(b), dir), f = PushMath.Force(mass, v, PushMath.Speed(mass) * BackRules.Speed(Back) * (GameInput.Slow && !GameInput.Touch ? .6f : 1), Strength); Load = Mathf.Lerp(Load, f / Strength, 1 - Mathf.Exp(-6 * dt));
+            // Alçaktan itilir ki devrilmesin; kenardan itilirse döner
+            var c = b.worldCenterOfMass; var side = leanAt - c; side.y = 0; var at = c + Vector3.ProjectOnPlane(side, dir) * .35f; at.y = Mathf.Lerp(lean.Col.bounds.min.y, c.y, .55f); b.AddForceAtPosition(dir * f, at);
+            if (v > .12f && Time.time > rub) { rub = Time.time + .32f; Sfx.Play("scrape", leanAt, .09f, Random.Range(.6f, .75f)); }
+        }
+        protected override HandHold[] Brace()
+        {
+            if (!lean) return null; var q = Quaternion.Euler(0, Yaw, 0); float y = Mathf.Clamp(lean.Col.bounds.max.y - Feet.y - .1f, .3f, 1.18f);
+            foreach (float w in new[] { .19f, .06f })
+            {
+                bool ok = true; for (int s = 0; s < 2 && ok; s++) { RaycastHit h; ok = lean.Col.Raycast(new Ray(Feet + q * new Vector3((s * 2 - 1) * w, y, 0), q * Vector3.forward), out h, 1); if (ok) brace[s] = new HandHold { Pos = h.point, Palm = -h.normal, Fingers = q * new Vector3((1 - s * 2) * .15f, 1, .1f), Curl = .1f }; }
+                if (ok) return brace;
+            }
+            return null;
         }
 
         void Carry(float dt)
@@ -234,7 +272,8 @@ namespace Hamal
         void Grips()
         {
             var ext = CarryMath.Extents(Boss.Hold, Item.Def.Size); var inv = Quaternion.Inverse(Boss.Hold); var e = Side == 1 || Side == 2 ? new Vector3(ext.z, ext.y, ext.x) : ext;
-            for (int i = 0; i < 2; i++) { var q = inv * Quaternion.Euler(0, Side == 0 ? 180 : Side == 1 ? -90 : Side == 2 ? 90 : 0, 0); grip[i] = q * CarryMath.GripOffset(e, i * 2 - 1); hold[i] = CarryMath.Hold(e, i * 2 - 1).Turn(q, Vector3.zero); }
+            for (int i = 0; i < 2; i++) { var q = inv * Quaternion.Euler(0, Side == 0 ? 180 : Side == 1 ? -90 : Side == 2 ? 90 : 0, 0); grip[i] = q * CarryMath.GripOffset(e, i * 2 - 1); }
+            Seat(Quaternion.Inverse(Quaternion.Euler(0, Side == 0 ? 180 : Side == 1 ? -90 : Side == 2 ? 90 : 0, 0)) * Boss.Hold, Time.fixedDeltaTime);
         }
 
         void FixedUpdate()

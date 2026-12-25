@@ -19,6 +19,9 @@ namespace Hamal
             bool must = t == Talk.Bye || t == Talk.Greet; if (!job.Player || !HostPath.InFlat(job.Plan, job.Player.FeetNow) || !must && Time.time < quiet) return; quiet = Time.time + (t == Talk.Hurt || t == Talk.Wall ? 7 : 5); job.Speaker = who.Name; job.Speech = who.Line(t, line++); job.SpeechUntil = Time.time + 5;
         }
 
+        /// Ek görev ister: her zaman söylenir, biraz uzun kalır.
+        public void Ask(string s) { quiet = Time.time + 9; job.Speaker = who.Name; job.Speech = s; job.SpeechUntil = Time.time + 9; }
+
         void Update()
         {
             var p = job.Player; if (!p || Time.timeScale == 0) return; float dt = Time.deltaTime; bool inside = HostPath.InFlat(job.Plan, p.FeetNow); var gap = p.FeetNow - pos; gap.y = 0; vel = Vector3.zero;

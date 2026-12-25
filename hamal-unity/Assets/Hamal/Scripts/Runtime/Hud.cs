@@ -34,13 +34,14 @@ namespace Hamal
         void OnGUI()
         {
             Styles(); float k = Screen.height / H; W = Screen.width / k; GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1));
-            switch (g.State) { case Screen_.Title: Title(); break; case Screen_.Office: Office(); break; case Screen_.Shop: Shop(); break; case Screen_.Settings: Settings(); break; case Screen_.Playing: Play(); break; case Screen_.Card: Play(); Lesson(); break; case Screen_.Paused: Play(); Pause(); break; case Screen_.Result: Result(); break; }
+            switch (g.State) { case Screen_.Title: Title(); break; case Screen_.Office: Office(); break; case Screen_.Shop: Shop(); break; case Screen_.Settings: Settings(); break; case Screen_.Playing: Play(); break; case Screen_.Card: Play(); Lesson(); break; case Screen_.Paused: Play(); Pause(); break; case Screen_.Result: Result(); break; case Screen_.Chapters: Chapters(); break; }
         }
 
         void Title()
         {
             Box(new Rect(-20, -20, 470, H + 40), new Color(Ink.r, Ink.g, Ink.b, .86f)); Text(new Rect(50, 90, 390, 110), "HAMAL", 92, Amber, TextAnchor.UpperLeft, true); Text(new Rect(54, 205, 350, 80), L.T("Dar merdiven, ağır eşya, sabırsız müşteri.", "Narrow stairs, heavy furniture, impatient customers."), 21, Paper);
-            if (Button(new Rect(50, 330, 320, 68), g.Save.Jobs == 0 ? L.T("İşe başla", "Start working") : L.T("Devam et", "Continue"), Amber, Ink, true, 26)) g.Go(Screen_.Office); if (Button(new Rect(50, 414, 320, 54), L.T("Ayarlar", "Settings"), new Color(.2f, .24f, .27f), Color.white)) g.Go(Screen_.Settings); if (!Application.isMobilePlatform && Button(new Rect(50, 482, 320, 54), L.T("Çık", "Quit"), new Color(.2f, .24f, .27f), Color.white)) Application.Quit();
+            if (Button(new Rect(50, 414, 320, 54), L.T("Bölüm seç (deneme)", "Pick a chapter (test)"), Paper, Ink)) g.Go(Screen_.Chapters);
+            if (Button(new Rect(50, 330, 320, 68), g.Save.Jobs == 0 ? L.T("İşe başla", "Start working") : L.T("Devam et", "Continue"), Amber, Ink, true, 26)) g.Go(Screen_.Office); if (Button(new Rect(50, 482, 320, 54), L.T("Ayarlar", "Settings"), new Color(.2f, .24f, .27f), Color.white)) g.Go(Screen_.Settings); if (!Application.isMobilePlatform && Button(new Rect(50, 550, 320, 54), L.T("Çık", "Quit"), new Color(.2f, .24f, .27f), Color.white)) Application.Quit();
         }
 
         void Header(string t)
@@ -53,11 +54,29 @@ namespace Hamal
             Header(L.T("Bugünün işleri", "Today's jobs")); float cw = Mathf.Min(380, (W - 120) / 3), x0 = (W - cw * 3 - 40) / 2;
             for (int i = 0; i < g.Offers.Count; i++)
             {
-                var c = g.Offers[i]; var r = new Rect(x0 + i * (cw + 20), 112, cw, 478); Box(r, new Color(Ink.r, Ink.g, Ink.b, .92f)); float x = r.x + 24, w = cw - 48; Text(new Rect(x, r.y + 20, w, 32), c.Customer, 25, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(x, r.y + 54, w, 26), c.Address + " · " + (c.Floor == 0 ? L.T("zemin kat", "ground floor") : L.T(c.Floor + ". kat", "floor " + c.Floor)), 17, Dim); Text(new Rect(x, r.y + 82, w, 26), c.Has(Mod.MoveOut) ? L.T("Daireden kamyonete", "From flat to truck") : L.T("Kamyonetten daireye", "From truck to flat"), 17, Paper);
-                float y = r.y + 122; foreach (var d in c.Items) { Text(new Rect(x, y, w, 26), d.Name, 19, Color.white); Text(new Rect(x, y, w, 26), d.Mass + " kg" + (d.Team ? "  ×2" : ""), 17, d.Team ? Amber : Dim, TextAnchor.UpperRight); y += 28; }
-                Text(new Rect(x, r.y + 304, w, 52), Mods(c), 16, Amber); Text(new Rect(x, r.y + 358, w, 40), Tl(c.Pay), 31, Green, TextAnchor.UpperLeft, true); Text(new Rect(x, r.y + 366, w, 30), "◷ " + Clock(c.ParTime), 19, Paper, TextAnchor.UpperRight); if (Button(new Rect(x, r.y + 406, w, 52), L.T("İşi al", "Take job"), Amber, Ink)) { g.Begin(c); return; }
+                if (Offer(g.Offers[i], new Rect(x0 + i * (cw + 20), 112, cw, 478))) { g.Begin(g.Offers[i]); return; }
             }
             if (Button(new Rect(x0, 612, 300, 60), L.T("Ekipman ve ekip", "Gear and crew"), Paper, Ink)) g.Go(Screen_.Shop); if (Button(new Rect(x0 + 320, 612, 190, 60), L.T("Ayarlar", "Settings"), new Color(.2f, .24f, .27f), Color.white)) g.Go(Screen_.Settings); if (Button(new Rect(x0 + 530, 612, 190, 60), L.T("Ana menü", "Main menu"), new Color(.2f, .24f, .27f), Color.white)) g.Go(Screen_.Title);
+        }
+
+        bool Offer(Contract c, Rect r)
+        {
+            { float cw = r.width; Box(r, new Color(Ink.r, Ink.g, Ink.b, .92f)); float x = r.x + 24, w = cw - 48; Text(new Rect(x, r.y + 20, w, 32), c.Customer, 25, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(x, r.y + 54, w, 26), c.Address + " · " + (c.Floor == 0 ? L.T("zemin kat", "ground floor") : L.T(c.Floor + ". kat", "floor " + c.Floor)), 17, Dim); Text(new Rect(x, r.y + 82, w, 26), c.Has(Mod.MoveOut) ? L.T("Daireden kamyonete", "From flat to truck") : L.T("Kamyonetten daireye", "From truck to flat"), 17, Paper);
+                float y = r.y + 122; foreach (var d in c.Items) { Text(new Rect(x, y, w, 26), d.Name, 19, Color.white); Text(new Rect(x, y, w, 26), d.Mass + " kg" + (d.Team ? "  ×2" : ""), 17, d.Team ? Amber : Dim, TextAnchor.UpperRight); y += 28; }
+                Text(new Rect(x, r.y + 304, w, 52), Mods(c), 16, Amber); Text(new Rect(x, r.y + 358, w, 40), Tl(c.Pay), 31, Green, TextAnchor.UpperLeft, true); Text(new Rect(x, r.y + 366, w, 30), "◷ " + Clock(c.ParTime), 19, Paper, TextAnchor.UpperRight); if (Button(new Rect(x, r.y + 406, w, 52), L.T("İşi al", "Take job"), Amber, Ink)) return true;
+            }
+            return false;
+        }
+
+        /// Geliştirme sürecinde her bölüm baştan açıktır; burada oynanan iş kaydı değiştirmez.
+        int chapter = 1; bool gear = true; System.Collections.Generic.List<Contract> picks; Save trial;
+        void Chapters()
+        {
+            Box(new Rect(-20, -20, W + 40, 104), new Color(Ink.r, Ink.g, Ink.b, .94f)); Text(new Rect(36, 22, 700, 50), L.T("Bölüm seç", "Pick a chapter"), 34, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(260, 34, W - 300, 30), L.T("Hepsi açık. Burada oynamak paranı ve ününü değiştirmez.", "All open. Playing here does not change your money or reputation."), 17, Paper);
+            for (int i = 0; i < Company.Chapters; i++) if (Button(new Rect(30 + i % 2 * 74, 104 + i / 2 * 66, 66, 58), (i + 1).ToString(), i + 1 == chapter ? Amber : new Color(.2f, .24f, .27f), i + 1 == chapter ? Ink : Color.white, true, 24)) { chapter = i + 1; picks = null; }
+            if (picks == null || trial == null) { trial = Company.Trial(g.Save, chapter, gear); picks = Company.Offers(trial); } float x0 = 196, cw = Mathf.Min(380, (W - x0 - 60) / 3);
+            for (int i = 0; i < picks.Count; i++) if (Offer(picks[i], new Rect(x0 + i * (cw + 15), 104, cw, 478))) { trial = Company.Trial(g.Save, chapter, gear); g.Trial = trial; g.Begin(picks[i]); return; }
+            if (Button(new Rect(30, 612, 200, 60), L.T("Ana menü", "Main menu"), Paper, Ink)) g.Go(Screen_.Title); if (Button(new Rect(250, 612, 430, 60), gear ? L.T("Ekipman ve çırak: hepsi açık", "Gear and partner: all unlocked") : L.T("Ekipman: kendi kaydımdaki", "Gear: from my save"), gear ? Green : Dim, Ink)) { gear = !gear; picks = null; }
         }
 
         static string Mods(Contract c)
@@ -87,12 +106,12 @@ namespace Hamal
 
         void Play()
         {
-            var j = g.Job; var p = j.Player; if (!p) return; float left = j.C.ParTime - j.Seconds;
-            Box(new Rect(20, 18, 300, 92), new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(38, 26, 160, 40), Clock(Mathf.Abs(left)), 34, left < 0 ? Red : Color.white, TextAnchor.UpperLeft, true); Text(new Rect(150, 36, 152, 26), j.Delivered + "/" + j.Items.Count + L.T(" teslim", " done"), 20, Paper, TextAnchor.UpperRight); Text(new Rect(38, 74, 264, 26), left < 0 ? L.T("Süre aşıldı, bonus yok", "Overtime, no bonus") : L.T("Bina zararı ", "Building damage ") + Tl(j.BuildingCost), 17, j.BuildingCost > 0 || left < 0 ? Amber : Dim);
+            var j = g.Job; var p = j.Player; if (!p) return; if (g.Free) { if (!g.HideUi) FreeHint(); if (GameInput.Touch) Touches(); return; } float left = j.C.ParTime - j.Seconds;
+            Box(new Rect(20, 18, 300, 92), new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(38, 26, 160, 40), Clock(Mathf.Abs(left)), 34, left < 0 ? Red : Color.white, TextAnchor.UpperLeft, true); Text(new Rect(150, 36, 152, 26), j.Delivered + "/" + j.Count + L.T(" teslim", " done"), 20, Paper, TextAnchor.UpperRight); Text(new Rect(38, 74, 264, 26), left < 0 ? L.T("Süre aşıldı, bonus yok", "Overtime, no bonus") : L.T("Bina zararı ", "Building damage ") + Tl(j.BuildingCost), 17, j.BuildingCost > 0 || left < 0 ? Amber : Dim);
             // Dayanıklılık ve yük
             float cx = W / 2; Text(new Rect(cx - 170, H - 78, 340, 22), p.Item ? L.T("Yük %", "Load ") + Mathf.RoundToInt(p.Load * 100) + L.T("", "%") : L.T("Dayanıklılık", "Stamina"), 16, p.Load > .85f ? Red : Paper, TextAnchor.MiddleCenter); Bar(new Rect(cx - 170, H - 52, 340, 22), p.Stamina / p.StaminaMax, p.Stamina < p.StaminaMax * .25f ? (Time.unscaledTime % .5f < .25f ? Red : Amber) : Green); if (j.Partner && j.Partner.Item) { Text(new Rect(cx - 170, H - 122, 340, 20), L.T("Çırak", "Partner"), 14, Dim, TextAnchor.MiddleCenter); Bar(new Rect(cx - 110, H - 102, 220, 13), j.Partner.Stamina / j.Partner.StaminaMax, Amber); }
             var it = p.Item ? p.Item : p.Focus; if (it) { var r = new Rect(W - 320, 18, 300, 92); if (GameInput.Touch) r.x = W / 2 - 150; Box(r, new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(r.x + 18, r.y + 10, 200, 30), it.Def.Name, 22, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(r.x + 18, r.y + 13, 264, 26), it.Def.Mass + " kg", 18, it.Def.Team ? Amber : Dim, TextAnchor.UpperRight); Bar(new Rect(r.x + 18, r.y + 46, 264, 14), it.Condition, it.Condition > .8f ? Green : it.Condition > .4f ? Amber : Red); Text(new Rect(r.x + 18, r.y + 64, 270, 22), (it.Def.KeepUpright ? L.T("Dik taşı  ", "Keep upright  ") : "") + (it.Def.Fragile > .7f ? L.T("Kırılgan", "Fragile") : ""), 15, Amber); }
-            Ache(j, p); Arrow(j, p); Hint(p); Touching(j, p); Speech(j);
+            Favour(j); Ache(j, p); Arrow(j, p); Hint(p); Touching(j, p); Speech(j);
             if (Time.time < j.MessageUntil) { var r = new Rect(cx - 305, 118, 610, 50); Box(r, j.MessageBad ? new Color(.5f, .1f, .07f, .88f) : new Color(Ink.r, Ink.g, Ink.b, .84f)); Text(r, j.Message, 20, Color.white, TextAnchor.MiddleCenter); }
             if (GameInput.Touch) Touches(); else if (p.First && !p.Item) Box(new Rect(cx - 3, H / 2 - 3, 6, 6), new Color(1, 1, 1, .7f));
         }
@@ -135,18 +154,27 @@ namespace Hamal
             Box(new Rect(-20, -20, W + 40, H + 40), new Color(0, 0, 0, .55f)); var r = new Rect(W / 2 - 310, 130, 620, 440); Box(r, new Color(Ink.r, Ink.g, Ink.b, .98f)); Box(new Rect(r.x, r.y, 620, 78), Amber); Text(new Rect(r.x + 34, r.y, 552, 78), h, 32, Ink, TextAnchor.MiddleLeft, true); Text(new Rect(r.x + 34, r.y + 102, 552, 240), b, 20, Color.white); if (Button(new Rect(r.x + 34, r.yMax - 84, 552, 58), L.T("Anladım", "Got it") + (t ? "" : L.T("  (Enter)", "  (Enter)")), Amber, Ink, true, 24)) g.CloseCard();
         }
 
+        void FreeHint() { Text(new Rect(W / 2 - 560, H - 46, 1120, 28), GameInput.Touch ? L.T("Serbest kamera: SERBEST ile çık", "Free camera: press FREE to leave") : L.T("SERBEST KAMERA   <b>WASD</b> uç   <b>Boşluk/Ctrl</b> yüksel–alçal   <b>Shift</b> hızlı   <b>H</b> bu yazıyı gizle   <b>K</b> çık", "FREE CAMERA   <b>WASD</b> fly   <b>Space/Ctrl</b> up–down   <b>Shift</b> fast   <b>H</b> hide this text   <b>K</b> leave"), 17, Color.white, TextAnchor.MiddleCenter); }
+        /// Ek görev kutusu
+        void Favour(Job j)
+        {
+            if (!j.Favour) return; var e = j.Errands[j.Asked - 1]; var r = GameInput.Touch ? new Rect(20, 222, 300, 76) : new Rect(W - 320, 122, 300, j.Delivered == j.Count ? 96 : 76); Box(r, new Color(.42f, .18f, .3f, .9f)); Text(new Rect(r.x + 18, r.y + 8, 264, 24), L.T("Ek görev", "Extra task"), 16, Paper); Text(new Rect(r.x + 18, r.y + 8, 264, 24), "+" + Tl(e.Pay), 18, Green, TextAnchor.UpperRight, true); Text(new Rect(r.x + 18, r.y + 36, 264, 30), e.Item.Name + " → " + Errand.Place(e.To.Room), 19, Color.white, TextAnchor.UpperLeft, true); if (!GameInput.Touch && r.height > 80) Text(new Rect(r.x + 18, r.y + 66, 264, 22), L.T("<b>N</b> istemiyorum, işi bitir", "<b>N</b> no thanks, finish the job"), 15, Paper);
+            if (GameInput.Touch && Button(new Rect(r.x, r.yMax + 6, 140, 40), L.T("İstemiyorum", "No thanks"), Dim, Ink, true, 15)) j.Refuse();
+        }
+
         void Hint(Player p)
         {
-            if (GameInput.Touch) return; string s; if (p.Item && p.Mode == Grip.Lower) s = L.T("Eğilerek yavaşça bırakıyorsun…   <b>Boşluk</b> vazgeç, kaldır", "Bending to put it down…   <b>Space</b> lift again"); else if (p.Item && p.Resting) s = L.T("<b>G</b> ya da yürü: taşımaya devam   <b>E</b> burada bırak", "<b>G</b> or walk: carry on   <b>E</b> leave it here"); else if (p.Item) s = L.T("<b>E</b> eğilip bırak   <b>Q/R</b> çevir   <b>Z/X</b> yatır   <b>C</b> devir   <b>Boşluk/Ctrl</b> kaldır–indir   <b>G</b> dinlen   <b>Shift</b> yavaş" + (p.Mate ? "   <b>F</b> çırak" : ""), "<b>E</b> put down   <b>Q/R</b> turn   <b>Z/X</b> tilt   <b>C</b> roll   <b>Space/Ctrl</b> lift–lower   <b>G</b> rest   <b>Shift</b> slow" + (p.Mate ? "   <b>F</b> partner" : ""));
-            else if (p.Focus) s = L.T("<b>E</b>  ", "<b>E</b>  Lift ") + p.Focus.Def.Name + L.T(" — kaldır", ""); else if (p.FocusSwitch >= 0) s = L.T("<b>E</b>  Merdiven ışığını yak", "<b>E</b>  Turn on the stair light"); else return; Text(new Rect(W / 2 - 620, H - 166, 1240, 28), s, 18, Color.white, TextAnchor.MiddleCenter);
+            if (g.Job.InZone && p.Mode != Grip.Lower) { var z = new Rect(W / 2 - 240, H - 204, 480, 34); Box(z, new Color(.1f, .45f, .2f, .92f)); Text(z, GameInput.Touch ? L.T("Doğru yerdesin, bırakabilirsin", "Right place, put it down") : L.T("Doğru yerdesin: <b>E</b> ile bırak, kendisi yerleşir", "Right place: press <b>E</b>, it settles by itself"), 18, Color.white, TextAnchor.MiddleCenter); }
+            if (GameInput.Touch) return; string s; if (p.Item && p.Mode == Grip.Lower) s = L.T("Eğilerek yavaşça bırakıyorsun…   <b>Boşluk</b> vazgeç, kaldır", "Bending to put it down…   <b>Space</b> lift again"); else if (p.Item && p.Resting) s = L.T("<b>G</b> ya da yürü: taşımaya devam   <b>E</b> burada bırak", "<b>G</b> or walk: carry on   <b>E</b> leave it here"); else if (p.Item) s = L.T("<b>E</b> eğilip bırak   <b>Q/R</b> çevir   <b>Z/X</b> yatır   <b>C</b> devir   <b>Boşluk/Ctrl</b> kaldır–indir   <b>G</b> dinlen   <b>Shift</b> yavaş" + (p.Mate ? "   <b>F</b> çırak" : "   <b>K</b> kamera"), "<b>E</b> put down   <b>Q/R</b> turn   <b>Z/X</b> tilt   <b>C</b> roll   <b>Space/Ctrl</b> lift–lower   <b>G</b> rest   <b>Shift</b> slow" + (p.Mate ? "   <b>F</b> partner" : ""));
+            else if (p.Focus) s = L.T("<b>E</b>  ", "<b>E</b>  Lift ") + p.Focus.Def.Name + L.T(" — kaldır", ""); else if (p.FocusSwitch >= 0 && !p.Pushing) s = L.T("<b>E</b>  Merdiven ışığını yak", "<b>E</b>  Turn on the stair light"); else return; if (p.Pushing && !p.Item) s = L.T("Yaslanıp itiyorsun: ileri yürümeyi sürdür", "Leaning in: keep walking to push"); Text(new Rect(W / 2 - 620, H - 166, 1240, 28), s, 18, Color.white, TextAnchor.MiddleCenter);
         }
 
         /// Hedefin ekrandaki yeri; kat farklıysa merdiveni gösterir.
         void Arrow(Job j, Player p)
         {
             var c = Camera.main; if (!c) return; Vector3 goal; bool outM = j.C.Has(Mod.MoveOut); var pl = j.Plan; string tag = "";
-            if (p.Item) { if (outM) goal = new Vector3(pl.TruckX, 1.5f, pl.TruckBack - 1.5f); else { goal = Vector3.zero; float best = 1e9f; foreach (var s in pl.Spots) if (s.Item == p.Item.Def.Id && !j.Items.Exists(i => i.Goal == s)) { float d = (s.Pos - p.Feet).sqrMagnitude; if (d < best) { best = d; goal = s.Pos; } } } }
-            else { ItemBody n = null; float best = 1e9f; foreach (var i in j.Items) if (!i.Delivered) { float d = (i.transform.position - p.Feet).sqrMagnitude; if (d < best) { best = d; n = i; } } if (!n || best < 4) return; goal = n.transform.position; }
+            if (p.Item) { if (outM) goal = new Vector3(pl.TruckX, 1.5f, pl.TruckBack - 1.5f); else { goal = Vector3.zero; float best = 1e9f; foreach (var s in j.Goals) if (s.Item == p.Item.Def.Id && !j.Items.Exists(i => i.Goal == s)) { float d = (s.Pos - p.Feet).sqrMagnitude; if (d < best) { best = d; goal = s.Pos; } } } }
+            else { ItemBody n = null; float best = 1e9f; foreach (var i in j.Items) if (!i.Delivered && (!i.Extra || i == j.Favour)) { float d = (i.transform.position - p.Feet).sqrMagnitude; if (d < best) { best = d; n = i; } } if (!n || best < 4) return; goal = n.transform.position; }
             // Farklı kattaysa önce merdivene, dışarıdaysa kapıya yönlendir
             float dy = goal.y - p.Feet.y; bool here = Mathf.Abs(dy) < 2.1f; if (!here) { float fy = Mathf.Round(p.Feet.y / 1.4f); bool mid = ((int)fy & 1) != 0; if (p.Feet.z < 0) goal = new Vector3(pl.SW / 2, 1.2f, .4f); else if (p.Feet.x > pl.Ax0) goal = new Vector3(pl.SW - .4f, p.Feet.y + 1.2f, pl.CorrZ); else goal = mid ? new Vector3(dy > 0 ? pl.W * 1.5f + pl.Gap : pl.W / 2, p.Feet.y + 1.2f, pl.S1 - .2f) : new Vector3(dy > 0 ? pl.W / 2 : pl.W * 1.5f + pl.Gap, p.Feet.y + 1.2f, pl.S0 + .2f); tag = dy > 0 ? "▲ " : "▼ "; }
             else if (goal.x > pl.Ax0 && p.Feet.x < pl.Ax0 && p.Feet.z > 0) goal = new Vector3(pl.Ax0, p.Feet.y + 1.2f, pl.CorrZ); else if (goal.z < -1 && p.Feet.x > pl.Ax0) goal = new Vector3(pl.SW, p.Feet.y + 1.2f, pl.CorrZ); else if (goal.z > 0 != p.Feet.z > 0) goal = new Vector3(pl.SW / 2, 1.2f, 0);
@@ -169,8 +197,8 @@ namespace Hamal
         void Result()
         {
             var q = g.Last; var r = new Rect(W / 2 - 290, 66, 580, 588); Box(r, new Color(Ink.r, Ink.g, Ink.b, .96f)); Text(new Rect(r.x, r.y + 24, 580, 46), q.Delivered == q.Count ? L.T("İş tamam!", "Job done!") : L.T("İş yarım kaldı", "Job unfinished"), 36, Color.white, TextAnchor.UpperCenter, true); for (int i = 0; i < 3; i++) Text(new Rect(r.x + 170 + i * 80, r.y + 74, 80, 70), "★", 56, i < q.Stars ? Amber : new Color(.28f, .3f, .32f), TextAnchor.MiddleCenter);
-            float y = r.y + 160; Line(r, ref y, L.T("Teslim ücreti", "Delivery") + "  " + q.Delivered + "/" + q.Count, q.Base); Line(r, ref y, L.T("Süre bonusu", "Time bonus") + "  " + Clock(q.Seconds), q.TimeBonus); Line(r, ref y, L.T("Özen bonusu", "Care bonus"), q.CareBonus); Line(r, ref y, L.T("Eşya hasarı", "Item damage") + "  %" + Mathf.RoundToInt((1 - q.Condition) * 100), -q.DamageCost); Line(r, ref y, L.T("Bina zararı", "Building damage"), -q.BuildingCost); y += 8; Text(new Rect(r.x + 50, y, 300, 44), L.T("Kazanç", "Earned"), 28, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(r.x + 230, y, 300, 44), Tl(q.Total), 34, Green, TextAnchor.UpperRight, true); Text(new Rect(r.x + 50, y + 44, 480, 26), "+" + q.Xp + L.T(" ün puanı", " reputation points"), 18, Dim, TextAnchor.UpperRight);
-            if (Button(new Rect(r.x + 50, r.yMax - 88, 480, 60), L.T("Ofise dön", "Back to office"), Amber, Ink, true, 24)) g.Go(Screen_.Office);
+            float y = r.y + 160; Line(r, ref y, L.T("Teslim ücreti", "Delivery") + "  " + q.Delivered + "/" + q.Count, q.Base); Line(r, ref y, L.T("Süre bonusu", "Time bonus") + "  " + Clock(q.Seconds), q.TimeBonus); Line(r, ref y, L.T("Özen bonusu", "Care bonus"), q.CareBonus); if (q.Extra > 0) Line(r, ref y, L.T("Ek görev", "Extra task"), q.Extra); Line(r, ref y, L.T("Eşya hasarı", "Item damage") + "  %" + Mathf.RoundToInt((1 - q.Condition) * 100), -q.DamageCost); Line(r, ref y, L.T("Bina zararı", "Building damage"), -q.BuildingCost); y += 8; Text(new Rect(r.x + 50, y, 300, 44), L.T("Kazanç", "Earned"), 28, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(r.x + 230, y, 300, 44), Tl(q.Total), 34, Green, TextAnchor.UpperRight, true); Text(new Rect(r.x + 50, y + 44, 480, 26), "+" + q.Xp + L.T(" ün puanı", " reputation points"), 18, Dim, TextAnchor.UpperRight);
+            if (Button(new Rect(r.x + 50, r.yMax - 88, 480, 60), g.Trial != null ? L.T("Bölümlere dön (kayıt değişmedi)", "Back to chapters (save unchanged)") : L.T("Ofise dön", "Back to office"), Amber, Ink, true, 24)) g.Go(g.Trial != null ? Screen_.Chapters : Screen_.Office);
         }
         void Line(Rect r, ref float y, string t, int v) { Text(new Rect(r.x + 50, y, 340, 30), t, 20, Paper); Text(new Rect(r.x + 230, y, 300, 30), (v > 0 ? "+" : "") + Tl(v), 20, v < 0 ? Red : v > 0 ? Color.white : Dim, TextAnchor.UpperRight); y += 36; }
     }
