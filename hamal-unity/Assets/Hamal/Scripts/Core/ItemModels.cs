@@ -35,7 +35,11 @@ namespace Hamal.Core
         /// Üreticinin koyduğu tutamaklar (eşya çerçevesinde): kolinin el delikleri, yatağın kayışları.
         public static Vector3[] Handles(ItemDef d)
         {
-            float X = d.Size.x / 2, Y = d.Size.y / 2, Z = d.Size.z / 2; if (d.Id == "box" || d.Id == "books") return new[] { new Vector3(-X, Y * .35f, 0), new Vector3(X, Y * .35f, 0) }; if (d.Id == "piano") return new[] { new Vector3(-.34f, 0, -Z), new Vector3(.34f, 0, -Z) }; if (d.Id != "mattress") return new Vector3[0];
+            float X = d.Size.x / 2, Y = d.Size.y / 2, Z = d.Size.z / 2; if (d.Id == "box" || d.Id == "books") return new[] { new Vector3(-X, Y * .35f, 0), new Vector3(X, Y * .35f, 0) }; if (d.Id == "piano") return new[] { new Vector3(-.34f, 0, -Z), new Vector3(.34f, 0, -Z) }; if (d.Id == "wardrobe" || d.Id == "fridge")
+            {   // Taşıma kayışı: düz yüzlü uzun eşyayı çepeçevre sarar, dört yanında tutamağı vardır
+                var k = new List<Vector3>(); float a = Mathf.Min(X - .1f, .32f), b = Mathf.Min(Z - .08f, .19f); foreach (int f in new[] { -1, 1 }) foreach (int s in new[] { -1, 1 }) { k.Add(new Vector3(s * a, -.1f, f * Z)); k.Add(new Vector3(f * X, -.1f, s * b)); } return k.ToArray();
+            }
+            if (d.Id != "mattress") return new Vector3[0];
             var r = new List<Vector3>(); foreach (int f in new[] { -1, 1 }) foreach (int s in new[] { -1, 1 }) { r.Add(new Vector3(s * .36f, -.1f, f * Z)); r.Add(new Vector3(-.1f, s * .36f, f * Z)); r.Add(new Vector3(.1f, s * .36f, f * Z)); } return r.ToArray();
         }
 
@@ -127,7 +131,12 @@ namespace Hamal.Core
                     b.P(-X+.09f,-Y+.16f,-.032f,X-.09f,-.16f,-.022f,Mat.Enamel,k*1.3f,Form.Box,.006f); for (int i=-1;i<=1;i++) { b.M(i*.075f,-Y+.1f,.02f,.035f,.012f,.1f,Mat.Metal,Brass,Form.Ball); } b.P(-.14f,.2f,-.0225f,.14f,.235f,-.0205f,Mat.Metal,Brass,Form.Box,-1); break;
                 }
             }
-            return b.O;
+            if (d.Id == "wardrobe" || d.Id == "fridge") Belt(b, d); return b.O;
+        }
+        static void Belt(B b, ItemDef d)
+        {
+            float X = b.X, Y = -.1f, Z = b.Z; var c = C(.85f,.36f,.06f); foreach (int s in new[]{-1,1}) { b.M(0,Y,s*(Z+.001f),X*2+.008f,.045f,.004f,Mat.Fabric,c,Form.Box,.001f); b.M(s*(X+.001f),Y,0,.004f,.045f,Z*2+.008f,Mat.Fabric,c,Form.Box,.001f); }
+            foreach (var h in Handles(d)) { bool front = Mathf.Abs(Mathf.Abs(h.z) - Z) < .001f; if (front) { float f = h.z > 0 ? 1 : -1; b.M(h.x,h.y,f*(Z+.014f),.15f,.034f,.007f,Mat.Fabric,c*.7f,Form.Box,.003f); foreach (int e in new[]{-1,1}) b.M(h.x+e*.07f,h.y,f*(Z+.007f),.016f,.036f,.014f,Mat.Fabric,c*.7f,Form.Box,.003f); } else { float f = h.x > 0 ? 1 : -1; b.M(f*(X+.014f),h.y,h.z,.007f,.034f,.15f,Mat.Fabric,c*.7f,Form.Box,.003f); foreach (int e in new[]{-1,1}) b.M(f*(X+.007f),h.y,h.z+e*.07f,.014f,.036f,.016f,Mat.Fabric,c*.7f,Form.Box,.003f); } }
         }
         static Color Color3(float r0, float g0, float b0, float r1, float g1, float b1, float t) { return C(r0+(r1-r0)*t, g0+(g1-g0)*t, b0+(b1-b0)*t); }
     }

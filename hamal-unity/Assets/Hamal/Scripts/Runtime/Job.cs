@@ -8,7 +8,7 @@ namespace Hamal
     public sealed class Job : MonoBehaviour
     {
         public Contract C; public BuildingPlan Plan; public Save Save; public Player Player; public Partner Partner; public readonly List<ItemBody> Items = new List<ItemBody>();
-        public float Seconds, StairLight = 40; public int BuildingCost; public bool Showcase; public string Message = ""; public float MessageUntil; public bool MessageBad; public System.Action Finished; public Host Lady; public string Speech = "", Speaker = ""; public float SpeechUntil;
+        public float Seconds, StairLight = 40; public int BuildingCost; public bool Showcase; public string Message = ""; public float MessageUntil; public bool MessageBad; public System.Action Finished; public Host Lady; public string Guidance = ""; public float GuideUntil; public Vector2 GuideArrow; public string Speech = "", Speaker = ""; public float SpeechUntil;
         /// Son temas: hangi taraf, nerede, ne kadar zarar
         public Side TouchSide; public Vector3 TouchAt; public float TouchUntil, TouchLoss; public int TouchCost;
         readonly List<Light> lamps = new List<Light>(); readonly Dictionary<Spot, GameObject> ghosts = new Dictionary<Spot, GameObject>(); Light sun; Material ghostMat, sky; ReflectionProbe probe; ParticleSystem rain; float tick, done;

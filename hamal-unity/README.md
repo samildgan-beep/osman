@@ -13,14 +13,16 @@ Nakliyeci olduğun bir fizik oyunu: eşyayı kamyonetten iki elinle alır, dar a
 | | |
 |---|---|
 | Yürü / koş | WASD / Shift (elinde eşya varken Shift yavaşlatır) |
-| Eğilip tut, düğmeye bas | E ya da sol tık |
+| Tut | Tutulacak yere bak, E (ilk el); öbür yere bak, yine E (ikinci el, kaldırır). Vazgeçmek için S |
 | Eğilerek yavaşça bırak | E (bir kez; eğilirken ikinci basış eşyayı düşürür) |
 | Dinlen | G (eşyayla da, merdivende de) |
 | Eşyayı kaldır / indir | Boşluk / sol Ctrl ya da tekerlek |
 | Eşyayı çevir | Sağ tık + fare; Q R Z X C çeyrek tur, T düzelt |
 | Eşyayla dönme | Fare yalnızca kamerayı çevirir; adam W ile ilerlerken baktığın yöne döner |
-| Çamaşır makinesini sırtına al | B; yere bırakmak için E |
+| Omzuna ya da sırtına al | B (koli, sandalye, tabure, komodin, mikrodalga omza; çamaşır makinesi sırta); bırakmak için E |
+| Başını uzat (birinci şahıs) | Sol Alt + fare |
 | Çırağı çağır | F |
+| Usta ile çırak arasında geç | Tab (eşyayı ikiniz tutarken de olur) |
 | Yerdeki eşyayı it | Elin boşken eşyaya doğru yürümeyi sürdür |
 | Birinci / üçüncü şahıs | V |
 | Serbest kamera | K; WASD uçar, Boşluk / Ctrl yükselip alçalır, Shift hızlanır, H yazıları gizler |
@@ -33,11 +35,13 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 
 - **Gerçek taşıma:** her el eşyaya ayrı kuvvet uygular. Ağır eşya sarkar, sürünür, elden kayar; dayanıklılık yüke göre tükenir. Çırak öbür uçtan tutunca yük bölünür.
 - **Tutma noktaları:** her eşyanın 24 duruşu için elin gerçekten kavrayabileceği kenar, alt yüz ve kulplar modelden önceden bulunur (`Resources/Grips.bytes`).
+- **Tutma yerini seç:** bakılan eşyada tutulabilecek yerler nokta olarak görünür. Sağdaki yeri sağ el, soldakini sol el tutar; ikinci el için yalnızca yetişilen yerler kalır. Düz, çıkıntısız yüzeyden tutulmaz.
+- **Yol tarifi:** çırak (ya da çırağı yönetirken usta) eşya takılacaksa "az sağa", "az geri" diye seslenir.
 - **Kolay teslim:** eşyayı yeşil yerin yaklaşık bir metre yakınına bırakmak yeter; yönü ne olursa olsun kendisi yerleşir.
 - **Ek görevler:** 2. günden sonra ev sahibi evdeki bir eşyayı başka odaya taşımanı ister, ayrıca öder.
 - **Bölüm seç (deneme):** ana menüde 12 bölümün hepsi açıktır; burada oynamak kaydı değiştirmez.
 - **Denge:** taşıyan kişi eşya ağırlaştıkça sırtını geriye yaslar; sırtta taşırken öne eğilir.
-- **Bel ağrısı:** zorlanan hamalın beli ağrır ve yavaşlar; dinlenince geçer. Dinlenmeden de gidilebilir.
+- **Bel ağrısı:** ağır yük taşırken beli ağrır ve yavaşlar; eli boşken ağrımaz, kalan ağrı çabuk geçer. Dinlenmeden de gidilebilir.
 - **Ev sahipleri:** her işte beş kadından biri evdedir (ikisi yeni evli); karşılar, yer gösterir, hasara tepki verir.
 - **Hasar:** sert düşen koli gerçekten ezilir; temas uyarısı değen tarafı ve ne yapılacağını yazar.
 - **Her işte yeni bina:** kat, daire planı, merdiven ve eşya listesi üretilir; her eşyanın o binadan geçtiği önceden denetlenir.

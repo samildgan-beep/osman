@@ -8,7 +8,7 @@ namespace Hamal.Core
         public const float Ache = 45, Bad = 75;
         public static float Rate(float load, float stamina01, bool carrying, bool resting, bool moving)
         {
-            if (resting) return -13; if (!carrying) return -2.2f; float r = -1.2f;
+            if (resting) return -13; if (!carrying) return -9; /* eli boşken bel ağrımaz, eski ağrı çabuk geçer */ float r = -1.2f;
             if (load > .7f) r += (load - .7f) * 7 * (moving ? 1.3f : 1); if (stamina01 < .3f && load > .3f) r += (.3f - stamina01) / .3f * 7 * (moving ? 1 : .6f); return r;
         }
         /// Eşyayı eğilmeden yere salmanın bele bindirdiği yük.
@@ -23,8 +23,8 @@ namespace Hamal.Core
     public static class LiftMath
     {
         public const float Top = .75f, Bottom = -1.7f;
-        /// Kol boyuna göre rahat taşıma yüksekliği (eşya merkezi, ayaktan).
-        public static float Rest(Vector3 ext) { return Mathf.Max(ext.y + .14f, .9f + Mathf.Min(ext.y * .35f, .3f)); }
+        /// Kol boyuna göre rahat taşıma yüksekliği (eşya merkezi, ayaktan): alttan tutan el kalça hizasında kalır.
+        public static float Rest(Vector3 ext) { return Mathf.Max(ext.y + .14f, Mathf.Clamp(ext.y + .8f, .95f, 1.2f)); }
         /// below: zemin ayak seviyesinden ne kadar aşağıda aranabilir (merdivende iniş).
         public static float Height(Vector3 ext, float lift, float below) { return Mathf.Max(ext.y + .002f - below, Rest(ext) + lift); }
         /// Metre/saniye: ağır eşya daha yavaş iner ve kalkar.

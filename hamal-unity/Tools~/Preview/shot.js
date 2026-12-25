@@ -22,6 +22,7 @@ const MO = '../../Assets/Hamal/Resources/Models/';
   // tutma: her eşya, dört duruş
   const ids = [...new Set(Object.values(J.carry).map(c => c[6]).filter(Boolean))]; for (const k of [0, 5, 9, 16]) for (let i = 0; i < ids.length; i += 4) for (const [n, t] of [['a', 1.15], ['b', 4.2]]) V[`tut${k}-${i / 4}${n}`] = [[0, 1.5, -5.4], [0, .95, 0], { items: ids.slice(i, i + 4).map(x => `tasi-t${k}-` + x), gap: 1.9, ext: 5, fov: 42, turn: t }];
   for (const [n, t] of [['a', 1.57], ['b', 2.7]]) { V['sirt' + n] = [[0, 1.2, -6], [0, .9, 0], { items: [0, 1, 2, 3, 4, 5].map(k => 'tasi-sirt' + k), gap: 1.45, ext: 6, fov: 48, turn: t }]; } V.denge = [[0, 1.2, -5.6], [0, .9, 0], { items: ['vase', 'box', 'books', 'armchair', 'washer'].map(k => 'tasi-denge-' + k), gap: 1.5, ext: 6, fov: 46, turn: 1.57 }];
+  for (const n of [0, 1, 3]) for (const [k, t] of [['a', .6], ['b', 2.4]]) V['omuz' + n + k] = [[0, 1.4, -5.6], [0, 1.1, 0], { items: ['box', 'books', 'microwave', 'chair', 'stool', 'nightstand'].map(x => `tasi-omuz${n}-` + x), gap: 1.35, ext: 6, fov: 46, turn: t }];
   V.thumb = [[0, 1.2, -1.9], [0, 1.0, 0], { items: ['usta', 'cirak', 'elif'], gap: .8, ext: 3, fov: 42, turn: .5 }];
   const only = process.argv.slice(2); await Promise.resolve(); for (const k in V) if (!only.length || only.includes(k)) { await p.evaluate(async v => { shot(...v); await ready(); shot(...v); }, V[k]); await p.screenshot({ path: 'out/' + k + '.png' }); } await b.close();
 })();

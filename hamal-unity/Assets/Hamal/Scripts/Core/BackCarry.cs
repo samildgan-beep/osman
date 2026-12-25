@@ -12,6 +12,8 @@ namespace Hamal.Core
             float x = Mathf.Max(0, mass * reach - (mass + Body) * .055f) / Trunk; return 19 * (1 - Mathf.Exp(-x * 1.9f));
         }
         /// Sırtta taşırken öne eğilme açısı: beden ile yükün ortak merkezi ayakların üstünde kalır.
+        /// Omuzda yük: beden öbür yana hafif eğilir (BodyPose.Peek oranı)
+        public static float Side(float mass) { return Mathf.Clamp(mass / 90, .04f, .28f); }
         public static float Behind(float mass, float up, float depth) { return Mathf.Clamp(Mathf.Atan2(mass * depth, Trunk + mass * up) * Mathf.Rad2Deg, 16, 40); }
     }
 

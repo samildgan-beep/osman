@@ -20,7 +20,7 @@ static class Tests
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (a.Length > 0 && a[0] == "grips") { Bake(); return 0; } GripTable.Loaded = GripTable.Load(File.ReadAllBytes(GripFile));
         if (a.Length > 1 && a[0] == "dump") { Dump(a[1]); return 0; }
-        Parallel.Invoke(Items, Buildings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
+        Parallel.Invoke(Items, Buildings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
         Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1;
     }
 
@@ -32,14 +32,14 @@ static class Tests
             var d = HumanData.Load(File.ReadAllBytes(Path.Combine(dir, who + ".bytes"))); foreach (var p in d.Parts) { Ok(p.T.All(i => i >= 0 && i < p.V.Length) && p.Bone.All(b => b < d.Bones.Length), who + " bozuk ağ " + p.Name); for (int i = 0; i < p.V.Length; i++) Ok(p.Weight[i * 4] + p.Weight[i * 4 + 1] + p.Weight[i * 4 + 2] + p.Weight[i * 4 + 3] == 255, who + " ağırlık"); }
             foreach (var it in ItemCatalog.All) foreach (float up in new[] { 0f, .3f }) foreach (float speed in new[] { 0f, .9f })
             {
-                var ext = it.Size / 2; var pose = new BodyPose(d) { Counter = Balance.Front(it.Mass / (it.Team ? 2 : 1), .36f + ext.z) }; float y = Mathf.Max(ext.y + .14f, .9f + Mathf.Min(ext.y * .35f, .3f)) + up * .5f, z = 0; float[] prev = new float[2], lowest = { 9, 9 }; int foot0 = d.Index("foot.L"), foot1 = d.Index("foot.R"); Vector3 a0 = default, a1 = default;
+                var ext = it.Size / 2; var pose = new BodyPose(d) { Counter = Balance.Front(it.Mass / (it.Team ? 2 : 1), Ahead(it)) }; float y = LiftMath.Rest(ext) + up * .5f, z = 0; float[] prev = new float[2], lowest = { 9, 9 }; int foot0 = d.Index("foot.L"), foot1 = d.Index("foot.R"); Vector3 a0 = default, a1 = default;
                 for (int f = 0; f < 150; f++)
                 {
-                    z += speed * .016f; var at = new Vector3(0, y, z + .36f + ext.z); var hold = Hold2(it, 0, at); pose.Step(new Vector3(0, 0, z), 0, new Vector3(0, 0, speed), .5f, 0, hold, new Vector3(0, 1.4f, z + 4), _ => 0, f * .016f, .016f);
+                    z += speed * .016f; var at = new Vector3(0, y, z + Ahead(it)); var hold = Hold2(it, 0, at); pose.Step(new Vector3(0, 0, z), 0, new Vector3(0, 0, speed), .5f, 0, hold, new Vector3(0, 1.4f, z + 4), _ => 0, f * .016f, .016f);
                     for (int i = 0; i < d.Bones.Length; i++) { int q = d.Parent[i]; Ok(!float.IsNaN(pose.P[i].x + pose.R[i].w), "NaN duruş"); if (q > 0) Ok(Mathf.Abs((pose.P[i] - pose.P[q]).magnitude - (d.Joint[i] - d.Joint[q]).magnitude) < .004f, $"{who} {d.Bones[i]} koptu"); }
                     Vector3 b0 = pose.P[foot0], b1 = pose.P[foot1]; if (f > 60) { slip += Mathf.Min((b0 - a0).magnitude, (b1 - a1).magnitude); steps++; Ok(Mathf.Min(b0.y, b1.y) > d.Joint[foot0].y - .02f, who + " ayağı yere gömüldü"); } a0 = b0; a1 = b1;
                 }
-                for (int s = 0; s < 2; s++) { string e = s == 0 ? ".L" : ".R"; var h = Hold2(it, 0, new Vector3(0, y, z + .36f + ext.z))[s]; int w = d.Index("wrist" + e), m = d.Index("finger3-1" + e); var palm = Vector3.Lerp(pose.P[w], pose.P[m], .78f); float gap = (palm + h.Palm * .026f - h.Pos).magnitude; if (gap > worst) worst = gap; Ok(gap < .09f, $"{who} eli {it.Id} eşyasına yetişmiyor: {gap:F2} m (kaldırma {up})"); }
+                for (int s = 0; s < 2; s++) { string e = s == 0 ? ".L" : ".R"; var h = Hold2(it, 0, new Vector3(0, y, z + Ahead(it)))[s]; int w = d.Index("wrist" + e), m = d.Index("finger3-1" + e); var palm = Vector3.Lerp(pose.P[w], pose.P[m], .78f); float gap = (palm + h.Palm * .026f - h.Pos).magnitude; if (gap > worst) worst = gap; Ok(gap < .09f, $"{who} eli {it.Id} eşyasına yetişmiyor: {gap:F2} m (kaldırma {up})"); }
             }
         }
         Console.WriteLine($"{who}: en kötü el açığı {worst * 100:F1} cm, basan ayak kare başına ortalama {slip / steps * 1000:F1} mm kayıyor");
@@ -52,26 +52,124 @@ static class Tests
     /// Her eşyanın 24 duruşundaki tutma yerlerini gerçek ağında arar ve oyunun okuduğu dosyaya yazar.
     static void Bake()
     {
-        var table = new GripTable(); var log = new string[ItemCatalog.All.Count * GripTable.Poses]; var got = new HandHold[ItemCatalog.All.Count][]; for (int i = 0; i < got.Length; i++) got[i] = new HandHold[GripTable.Poses * 2];
+        var man = Man("usta"); var table = new GripTable(); var near = ItemCatalog.All.Select(_ => new float[GripTable.Poses]).ToArray(); var log = new string[ItemCatalog.All.Count * GripTable.Poses]; var got = new GripSpot[ItemCatalog.All.Count][][]; for (int i = 0; i < got.Length; i++) got[i] = new GripSpot[GripTable.Poses * 2][];
         Parallel.For(0, log.Length, i =>
         {
-            var d = ItemCatalog.All[i / GripTable.Poses]; int pose = i % GripTable.Poses; var q = GripTable.Pose(pose); var ext = CarryMath.Extents(q, d.Size); var h = new HandHold[2]; var k = new GripKind[2]; var f = new GripFinder(Mesh(d, q), ext, ItemCatalog.Handles(d).Select(v => q * v).ToArray());
-            if (!f.Find(h, k, out float cost)) f = new GripFinder(Mesh(d, q, true), ext, ItemCatalog.Handles(d).Select(v => q * v).ToArray()) { Max = .72f }; if (cost > 98 && !f.Find(h, k, out cost)) { f.Loose = true; f.Max = .95f; } if (cost > 98 && !f.Find(h, k, out cost)) { log[i] = $"{d.Id} {pose} YOK"; for (int s = 0; s < 2; s++) h[s] = CarryMath.Hold(ext, s * 2 - 1); } else log[i] = $"{d.Id} {pose} {k[0]}/{k[1]} {cost:F2} sol({h[0].Pos.x:F2},{h[0].Pos.y + LiftMath.Rest(ext):F2},{h[0].Pos.z + ext.z:F2}) sağ({h[1].Pos.x:F2},{h[1].Pos.y + LiftMath.Rest(ext):F2},{h[1].Pos.z + ext.z:F2})";
-            var inv = Quaternion.Inverse(q); for (int s = 0; s < 2; s++) got[i / GripTable.Poses][pose * 2 + s] = h[s].Turn(inv, Vector3.zero);
+            var d = ItemCatalog.All[i / GripTable.Poses]; int pose = i % GripTable.Poses; var q = GripTable.Pose(pose); var ext = CarryMath.Extents(q, d.Size); var h = new HandHold[2]; var k = new GripKind[2]; var hard = Mesh(d, q); var grips = ItemCatalog.Handles(d).Select(v => q * v).ToArray(); GripFinder f = null!; float cost = 99;
+            void Seek(float ahead) { f = new GripFinder(hard, ext, grips, ahead); if (!f.Find(h, k, out cost)) f = new GripFinder(Mesh(d, q, true), ext, grips, ahead) { Max = .72f }; if (cost > 98 && !f.Find(h, k, out cost)) { f.Loose = true; f.Max = .95f; } if (cost > 98 && !f.Find(h, k, out cost)) for (int s = 0; s < 2; s++) h[s] = CarryMath.Hold(ext, s * 2 - 1); }
+            // Eşya, onu tutan adamın gerçek gövdesine değene kadar yaklaştırılır
+            Seek(0); float next = f.Ahead, bestA = next, bestS = 1e9f; for (int t = 0; t < 4 && cost < 98; t++)
+            {
+                float a = f.Ahead, g = BodyGap(man, hard, ext, h, a, d), score = cost + 15 * Mathf.Max(0, g) + 25 * Mathf.Max(0, -g - .01f); if (score < bestS) { bestS = score; bestA = a; } if (g > -.006f && g < .012f || t == 3) break; Seek(Mathf.Clamp(a - (g - .004f) * (t == 0 ? 1 : .5f), .16f, ext.z + .42f));
+            }
+            if (f.Ahead != bestA) Seek(bestA);
+            log[i] = cost > 98 ? $"{d.Id} {pose} YOK" : $"{d.Id} {pose} {k[0]}/{k[1]} {cost:F2} sol({h[0].Pos.x:F2},{h[0].Pos.y + LiftMath.Rest(ext):F2},{h[0].Pos.z + ext.z:F2}) sağ({h[1].Pos.x:F2},{h[1].Pos.y + LiftMath.Rest(ext):F2},{h[1].Pos.z + ext.z:F2}) uzaklık {f.Ahead - ext.z:F2} boşluk {BodyGap(man, hard, ext, h, f.Ahead, d) * 100:F1} cm";
+            near[i / GripTable.Poses][pose] = f.Ahead;
+            var inv = Quaternion.Inverse(q); for (int s = 0; s < 2; s++) { var l = new List<GripSpot> { new GripSpot { H = h[s], Kind = k[s] } }; if (cost < 98) l.AddRange(f.Spots(s, 16).Where(g => (g.H.Pos - h[s].Pos).magnitude > .09f)); got[i / GripTable.Poses][pose * 2 + s] = l.Select(g => new GripSpot { H = g.H.Turn(inv, Vector3.zero), Kind = g.Kind }).ToArray(); } log[i] += $" yer {got[i / GripTable.Poses][pose * 2].Length}+{got[i / GripTable.Poses][pose * 2 + 1].Length}";
         });
-        for (int i = 0; i < got.Length; i++) table.Set(ItemCatalog.All[i].Id, got[i]); using (var w = new BinaryWriter(File.Create(GripFile))) table.Write(w); foreach (var l in log) Console.WriteLine(l);
+        var sh = new List<ShoulderHold>[got.Length]; Parallel.For(0, got.Length, i => sh[i] = Shoulders(ItemCatalog.All[i], got[i])); for (int i = 0; i < got.Length; i++) { table.Set(ItemCatalog.All[i].Id, got[i]); table.Set(ItemCatalog.All[i].Id, near[i], sh[i]); } using (var w = new BinaryWriter(File.Create(GripFile))) table.Write(w); foreach (var l in log) Console.WriteLine(l);
+    }
+    /// Eşyayı tutan adamın gövdesi (kollar hariç) ile eşya arasındaki en küçük aralık. Adım atan bacağa ve başa pay bırakılır.
+    static float BodyGap(HumanData man, GripMesh m, Vector3 ext, HandHold[] h, float ahead, ItemDef d)
+    {
+        var c = new Vector3(0, LiftMath.Rest(ext), ahead); var hh = h.Select(x => x.Turn(Quaternion.identity, c)).ToArray(); var p = new BodyPose(man) { Counter = Balance.Front(d.Mass / (d.Team ? 2 : 1), ahead) }; for (int i = 0; i < 50; i++) p.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1.4f, 4), _ => 0, i * .03f, .03f);
+        var arm = man.Bones.Select(b => b.StartsWith("upperarm") || b.StartsWith("lowerarm") || b.StartsWith("wrist") || b.StartsWith("finger") || b.StartsWith("shoulder") || b.StartsWith("metacarpal") || b.StartsWith("clavicle")).ToArray(); var front = new Dictionary<(int, int), float>(); var hits = new List<KeyValuePair<float, Vector3>>(); const float G = .025f; float gap = 9;
+        foreach (var q in man.Parts) for (int i = 0; i < q.V.Length; i += 2)
+        {
+            if (arm[q.Bone[i * 4]]) continue; var v = Vector3.zero; for (int j = 0; j < 4; j++) { float w = q.Weight[i * 4 + j] / 255f; if (w > 0) { int b = q.Bone[i * 4 + j]; v += (p.P[b] + p.R[b] * (q.V[i] - man.Joint[b])) * w; } }
+            if (v.y < c.y - ext.y - .03f || v.y > c.y + ext.y + .02f || Mathf.Abs(v.x) > ext.x) continue; var key = ((int)Math.Round(v.x / G), (int)Math.Round((v.y - c.y) / G)); if (!front.TryGetValue(key, out float z)) { m.Hits(new Vector3(key.Item1 * G + .0007f, key.Item2 * G + .0007f, -ext.z - .1f), Vector3.forward, ext.z * 2 + .2f, hits); front[key] = z = hits.Count > 0 ? hits[0].Key - ext.z - .1f : 99; }
+            if (z < 90) gap = Mathf.Min(gap, z + ahead - v.z - (v.y < .8f ? .035f : v.y > 1.5f ? .03f : 0));
+        }
+        return gap > 8 ? 0 : gap;
+    }
+    static readonly string[] OnShoulder = { "box", "books", "microwave", "chair", "stool", "nightstand" };
+    /// Omuz duruşları: eşya, bedenin gerçek yükseklik haritasına oturtulur; ağırlığı omuzun üstüne en yakın gelen ve elin yetiştiği duruşlar seçilir.
+    static List<ShoulderHold> Shoulders(ItemDef d, GripSpot[][] spots)
+    {
+        var res = new List<ShoulderHold>(); if (!OnShoulder.Contains(d.Id)) return res; const float G = .03f; var man = Man("usta"); var top = new Dictionary<(int, int), float>();
+        foreach (var p in man.Parts) foreach (var v in p.V) if (Mathf.Abs(v.x) < .21f && v.y > 1.1f) for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { if ((a != 0 || b != 0) && v.y < 1.52f) continue; var key = ((int)Math.Round(v.x / G) + a, (int)Math.Round(v.z / G) + b); if (!top.TryGetValue(key, out float h) || h < v.y) top[key] = v.y; }
+        bool upright = d.Id is "box" or "books" or "microwave" or "nightstand"; var hands = new List<HandHold>(); foreach (var l in spots) foreach (var g in l) if (!hands.Any(o => (o.Pos - g.H.Pos).magnitude < .06f && Vector3.Dot(o.Palm, g.H.Palm) > .7f)) hands.Add(g.H);
+        for (int pose = 0; pose < GripTable.Poses; pose++)
+        {
+            var q = GripTable.Pose(pose); if (upright && (q * Vector3.up).y < .9f) continue; var ext = CarryMath.Extents(q, d.Size); var m = Mesh(d, q); var low = new Dictionary<(int, int), float>(); var hits = new List<KeyValuePair<float, Vector3>>(); int nx = (int)(ext.x / G) + 1, nz = (int)(ext.z / G) + 1; for (int x = -nx; x <= nx; x++) for (int z = -nz; z <= nz; z++) { m.Hits(new Vector3(x * G + .001f, -ext.y - .1f, z * G + .001f), Vector3.up, ext.y * 2 + .2f, hits); if (hits.Count > 0) low[(x, z)] = hits[0].Key - ext.y - .1f; }
+            for (int s = 0; s < 2; s++)
+            {
+                float m0 = s * 2 - 1; var S = new Vector3(m0 * .2f, 1.41f, 0); var places = new List<(float c, Vector3 at)>();
+                for (int cx = 0; cx <= 20; cx++) for (int cz = -10; cz <= 12; cz++)
+                {
+                    int ix = cx * (s == 0 ? -1 : 1); float y = -9; bool onto = false; foreach (var t in top) if (low.TryGetValue((t.Key.Item1 - ix, t.Key.Item2 - cz), out float b) && t.Value - b > y) { y = t.Value - b; onto = t.Value < 1.52f && t.Key.Item1 * m0 * G > .06f && Mathf.Abs(t.Key.Item2 * G) < .12f; }
+                    if (!onto || y < 1.1f) continue; var at = new Vector3(ix * G, y + .012f, cz * G); places.Add((Mathf.Abs(at.x * m0 - .17f) * 1.6f + Mathf.Abs(at.z - .02f) * 1.3f + (y - 1.4f) * .8f + Mathf.Max(0, y + ext.y - 2.02f) * 5 + (upright ? 0 : (1 - (q * Vector3.up).y) * .04f), at));
+                }
+                foreach (var (c0, at) in places.OrderBy(p => p.c).Take(12)) foreach (var h in hands)
+                {
+                    var g = h.Turn(q, at); if (g.Pos.x * m0 < .06f || g.Pos.y > 1.5f && g.Pos.x * m0 < .17f || g.Pos.z < -.05f) continue; var way = g.Pos - S; var elbow = S + way * .5f + new Vector3(m0 * .1f, -.18f, .08f); var fin = Vector3.ProjectOnPlane(g.Pos - elbow, g.Palm); if (fin.magnitude < .06f) continue; g.Fingers = fin.normalized; var wrist = g.Pos - g.Fingers * .09f - g.Palm * .03f; float len = (wrist - S).magnitude; if (len < .24f || len > .5f || Vector3.Dot(g.Palm, (g.Pos - elbow).normalized) < -.35f) continue;
+                    var line = wrist - elbow; m.Hits(elbow - at, line.normalized, line.magnitude - .02f, hits); if (hits.Count > 0) continue; var up = elbow - S; m.Hits(S + up.normalized * .06f - at, up.normalized, up.magnitude - .06f, hits); if (hits.Count > 0) continue;
+                    float c = c0 + Mathf.Abs(len - .4f) * .5f + Mathf.Max(0, .1f - g.Pos.z) + Mathf.Max(0, wrist.y - 1.65f); var item = g.Turn(Quaternion.Inverse(q), Quaternion.Inverse(q) * (at * -1)); item.Curl = Mathf.Max(h.Curl, .4f); res.Add(new ShoulderHold { Pose = pose, Side = s, At = at, H = item, Cost = c });
+                }
+            }
+        }
+        var keep = new List<ShoulderHold>(); for (int s = 0; s < 2; s++) { int n0 = keep.Count; foreach (var r in res.Where(r => r.Side == s).OrderBy(r => r.Cost)) { if (keep.Count - n0 >= 8 || keep.Count > n0 && r.Cost > keep[n0].Cost + .45f) break; if (!keep.Skip(n0).Any(k => (k.H.Pos - r.H.Pos).magnitude < .15f)) keep.Add(r); } }
+        Console.WriteLine($"omuz {d.Id}: " + string.Join(" ", keep.Select(k => $"{(k.Side == 0 ? "sol" : "sağ")} duruş {k.Pose} ({k.At.x:F2},{k.At.y:F2},{k.At.z:F2}) {k.Cost:F2};"))); return keep;
     }
     /// Eşyanın tutma yerleri, eşya at noktasında ve verilen duruşta (taşıyıcı 0'da, +z'ye bakar).
+    static float Ahead(ItemDef d, int pose = -1, float lift = 0) => GripRules.Ahead(d, pose < 0 ? GripTable.Nearest(Quaternion.identity) : pose, lift);
     static HandHold[] Hold2(ItemDef d, int pose, Vector3 at) { int p = GripTable.Nearest(GripTable.Pose(pose)); if (pose == 0) p = GripTable.Nearest(Quaternion.identity); var q = pose == 0 ? Quaternion.identity : GripTable.Pose(pose); return new[] { 0, 1 }.Select(s => GripTable.Hold(d, p, s).Turn(q, at)).ToArray(); }
 
     /// Her eşya × her duruş: el yüzeye yetişiyor mu, tutulan nokta gerçekten eşyada mı; başparmak doğru yöne bakıyor mu.
+    /// Omuza alma: eşya yolda başın içinden geçmez, omuzda el yetişir, tavana değmez
+    static void Shoulders()
+    {
+        foreach (var id in OnShoulder)
+        {
+            var it = ItemCatalog.Get(id); var l = GripTable.Loaded.Shoulders(id); Ok(l.Any(s => s.Side == 0) && l.Any(s => s.Side == 1), id + " omuz duruşu yok"); Ok(it.Mass * 9.81f < new Save().Strength, id + " omuza ağır"); var pts = new List<Vector3>(); if (it.Art) foreach (var p in ModelData.Load(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Here())!, "../../Assets/Hamal/Resources/Models", id + ".bytes"))).Fit(it.Size).Parts) pts.AddRange(p.V); else foreach (var k in MeshKit.Group(ItemCatalog.Model(it), .012f).Values) pts.AddRange(k.V);
+            float deep = 0, top = 0, gap = 0; string at = ""; foreach (var s in l) foreach (float yaw in new[] { 0f, 90, 180, 270 })
+            {
+                var hold = Quaternion.Euler(0, yaw, 0); int hp = GripTable.Nearest(hold); var from = new Vector3(0, LiftMath.Rest(CarryMath.Extents(hold, it.Size)), Ahead(it, hp)); for (int i = 0; i <= 20; i++) { GripRules.Way(s, from, hold, it.Size, i / 20f, out var c, out var q); foreach (var v in pts) { var w = c + q * v; float y = w.y - Mathf.Clamp(w.y, 1.5f, 1.66f); float d = .085f - new Vector3(w.x, y, w.z - .03f).magnitude; if (d > deep) { deep = d; at = $"{i} duruş {s.Pose} yön {yaw}"; } if (i == 20) top = Mathf.Max(top, w.y); } }
+                if (yaw > 0) continue; var man = new BodyPose(Man("usta")) { Peek = new Vector2((s.Side == 1 ? -1 : 1) * Balance.Side(it.Mass), 0) }; man.Free[1 - s.Side] = true; var hh = new HandHold[2]; hh[s.Side] = s.H.Turn(GripTable.Pose(s.Pose), s.At); for (int i = 0; i < 90; i++) man.Step(Vector3.zero, 0, Vector3.zero, .3f, 0, hh, new Vector3(0, 1.5f, 5), _ => 0, i * .016f, .016f); string e = s.Side == 0 ? ".L" : ".R"; gap = Mathf.Max(gap, (Vector3.Lerp(man.Joint("wrist" + e), man.Joint("finger3-1" + e), .78f) + hh[s.Side].Palm * .026f - hh[s.Side].Pos).magnitude);
+            }
+            Console.WriteLine($"omuz {id}: {l.Count} duruş, başa gömülme {deep * 100:F1} cm ({at}), el açığı {gap * 100:F1} cm, tepe {top:F2} m"); Ok(deep < .02f, id + " baştan geçiyor"); Ok(gap < .08f, id + " omuzda el yetişmiyor"); Ok(top < 2.12f, id + " omuzda çok yüksek");
+        }
+    }
+
+    /// Yol tarifi: kapı boşluğuna göre doğru yönü söyler
+    static void Guides()
+    {
+        // Kapı x'te [a,b], yükseklik h; eşya yarı eni w, çevrilince t
+        Advise At(float a, float b, float w, float t, float h = 9, bool side = false) => Guide.Look((s, turn) => { float x = side ? s.z : s.x, e = turn ? t : w; return x - e < a || x + e > b || s.y + 1 > h || s.y < -.2f; }, side, out _);
+        Ok(At(-.5f, .5f, .4f, .4f) == Advise.None, "tarif: boş yolda susmalı"); Ok(At(-.2f, .8f, .4f, .4f) == Advise.Right, "tarif sağ"); Ok(At(-.8f, .2f, .4f, .4f) == Advise.Left, "tarif sol"); Ok(At(-.2f, .8f, .4f, .4f, 9, true) == Advise.Forward, "tarif ileri"); Ok(At(-.5f, .5f, .7f, .3f) == Advise.Turn, "tarif çevir"); Ok(At(-.5f, .5f, .7f, .7f) == Advise.Back, "tarif geri"); Ok(At(-.5f, .5f, .4f, .4f, .9f) == Advise.Down, "tarif indir");
+        foreach (Advise a in Enum.GetValues(typeof(Advise))) if (a != Advise.None) for (int i = 0; i < 4; i++) Ok(Guide.Say(a, i < 2 ? .1f : .4f, i % 2 == 0, i).Length > 3, "tarif sözü boş " + a);
+    }
+
+    /// Baş uzatma: göz yana belirgin, aşağı yukarı çok az gider; eller eşyadan kopmaz
+    static void Peeks()
+    {
+        foreach (string who in new[] { "usta", "cirak" }) foreach (var id in new[] { "washer", "sofa", "box", "wardrobe", "vase" })
+        {
+            var it = ItemCatalog.Get(id); var ext = it.Size / 2; var hh = Hold2(it, 0, new Vector3(0, LiftMath.Rest(ext), Ahead(it))); Vector3 Eye(Vector2 k) { var p = new BodyPose(Man(who)) { Peek = k, Counter = Balance.Front(it.Mass, Ahead(it)) }; for (int i = 0; i < 90; i++) p.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1.4f, 4), _ => 0, i * .016f, .016f); for (int s = 0; s < 2; s++) { string e = s == 0 ? ".L" : ".R"; float gap = (Vector3.Lerp(p.Joint("wrist" + e), p.Joint("finger3-1" + e), .78f) + hh[s].Palm * .026f - hh[s].Pos).magnitude; Ok(gap < .09f, $"baş uzatırken el koptu {who} {id} {gap:F2}"); } return p.Joint("eye.L"); }
+            var c = Eye(default); float r = Eye(new Vector2(1, 0)).x - c.x, l = Eye(new Vector2(-1, 0)).x - c.x, u = Eye(new Vector2(0, 1)).y - c.y, d = Eye(new Vector2(0, -1)).y - c.y; Ok(Mathf.Abs(new BodyPose(Man("usta")).ShoulderY - GripRules.UstaShoulder) < .01f, "usta omuz hizası " + new BodyPose(Man("usta")).ShoulderY); Ok(r > .17f && r < .45f && l < -.17f && l > -.45f, $"baş yana {who} {id} {r:F2} {l:F2}"); Ok(u >= -.02f && u < .1f && d < .005f && d > -.13f, $"baş yukarı aşağı {who} {id} {u:F2} {d:F2}"); if (id == "washer") Console.WriteLine($"baş uzatma {who}: sağ {r * 100:F0}, sol {l * 100:F0}, yukarı {u * 100:F0}, aşağı {d * 100:F0} cm");
+        }
+    }
+
+    /// İlk el neresini tutarsa tutsun önerilen her ikinci yere öbür el yetişir; her ilk yer için en az bir ikinci yer vardır
+    static void Pairs(int part)
+    {
+        var man = Man("cirak"); float worst = 0; int cnt = 0, alone = 0, firsts = 0; string at = ""; for (int k = 0; k < ItemCatalog.All.Count; k++) if (k % 4 == part) foreach (int p in new[] { 0, 1, 2, 3, 4, 5, 6, 7 }.Select(i => GripTable.Nearest(i < 4 ? Quaternion.Euler(0, i * 90, 0) : Quaternion.Euler(90, (i - 4) * 90, 0))).Distinct())
+        {
+            var it = ItemCatalog.All[k]; var q = GripTable.Pose(p); var ext = CarryMath.Extents(q, it.Size); var c = new Vector3(0, LiftMath.Rest(ext), Ahead(it, p));
+            for (int s = 0; s < 2; s++) { var mine = GripTable.Loaded.Spots(it.Id, p, s); for (int i = 0; i < mine.Length; i++) { firsts++; var l = GripRules.Seconds(it, p, s, i); if (l.Count == 0) alone++; Ok(l.All(j => j >= 0 && j < GripTable.Loaded.Spots(it.Id, p, 1 - s).Length), "ikinci yer sırası"); if (s == 0) foreach (int j in l) {
+                var hh = new[] { mine[i].H.Turn(q, c), GripTable.Loaded.Spots(it.Id, p, 1)[j].H.Turn(q, c) }; var pose = new BodyPose(man); for (int f = 0; f < 45; f++) pose.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1.4f, 4), _ => 0, f * .03f, .03f);
+                for (int h = 0; h < 2; h++) { string e = h == 0 ? ".L" : ".R"; float gap = (Vector3.Lerp(pose.Joint("wrist" + e), pose.Joint("finger3-1" + e), .78f) + hh[h].Palm * .026f - hh[h].Pos).magnitude; cnt++; if (gap > worst) { worst = gap; at = $"{it.Id} {p} {i}-{j}"; } Ok(gap < .09f, $"çift yetişmiyor {it.Id} duruş {p} {i}-{j}: {gap:F2}"); } } } }
+        }
+        Console.WriteLine($"çiftler {part}: {cnt / 2} çift, en kötü açıklık {worst * 100:F1} cm ({at}), eşsiz ilk yer {alone}/{firsts}"); Ok(alone == 0, "eşi olmayan tutma yeri " + alone);
+    }
+
     static void Grips(int part, string who = "usta")
     {
         var man = Man(who); float worst = 0, sum = 0; int cnt = 0, far = 0; string at = "";
         if (part == 0) { var idle = new BodyPose(man); for (int i = 0; i < 60; i++) idle.Step(Vector3.zero, 0, Vector3.zero, 0, 0, null, new Vector3(0, 1.6f, 5), _ => 0, i * .016f, .016f); foreach (string e in new[] { ".L", ".R" }) { var w = idle.Joint("wrist" + e); var thumb = idle.Joint("finger1-2" + e) - w; float m = e == ".L" ? 1 : -1; Ok(thumb.z > .02f, $"boş dururken başparmak öne bakmıyor {e} {thumb.z:F3}"); var curl = idle.Joint("finger3-3" + e) - w; Ok(curl.x * m > .01f || curl.z > 0, "parmaklar ters kıvrılıyor " + e); Ok(Vector3.Dot(idle.Joint("finger1-2" + e) - w, new Vector3(m, 0, 0)) > -.01f, "başparmak dışa bakıyor " + e); } }
         for (int k = 0; k < ItemCatalog.All.Count; k++) if (k % 4 == part) for (int p = 0; p < GripTable.Poses; p++)
         {
-            var it = ItemCatalog.All[k]; Ok(GripTable.Nearest(GripTable.Pose(p)) == p, "duruş sırası bozuk"); var q = GripTable.Pose(p); var ext = CarryMath.Extents(q, it.Size); var c = new Vector3(0, LiftMath.Rest(ext), .36f + ext.z); var hh = Hold2(it, p, c); var pose = new BodyPose(man) { Counter = Balance.Front(it.Mass / (it.Team ? 2 : 1), .36f + ext.z) }; for (int i = 0; i < 90; i++) pose.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1.4f, 4), _ => 0, i * .016f, .016f);
+            var it = ItemCatalog.All[k]; Ok(GripTable.Nearest(GripTable.Pose(p)) == p, "duruş sırası bozuk"); var q = GripTable.Pose(p); var ext = CarryMath.Extents(q, it.Size); var c = new Vector3(0, LiftMath.Rest(ext), Ahead(it, p)); var hh = Hold2(it, p, c); var pose = new BodyPose(man) { Counter = Balance.Front(it.Mass / (it.Team ? 2 : 1), Ahead(it, p)) }; for (int i = 0; i < 90; i++) pose.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1.4f, 4), _ => 0, i * .016f, .016f);
             for (int s = 0; s < 2; s++) { string e = s == 0 ? ".L" : ".R"; var palm = Vector3.Lerp(pose.Joint("wrist" + e), pose.Joint("finger3-1" + e), .78f) + hh[s].Palm * .026f; float gap = (palm - hh[s].Pos).magnitude; sum += gap; cnt++; if (gap > .09f) far++; if (gap > worst) { worst = gap; at = $"{it.Id} duruş {p}"; } Ok(gap < .12f, $"el yetişmiyor {who} {it.Id} duruş {p}{e}: {gap:F2}"); }
         }
         Console.WriteLine($"tutma {who} {part}: ortalama açıklık {sum / cnt * 100:F1} cm, en kötü {worst * 100:F1} cm ({at}), 9 cm üstü {far}/{cnt}");
@@ -79,7 +177,7 @@ static class Tests
     /// Eşyaya göre duruş dengesi ve çamaşır makinesini sırta alma: eller yetişiyor, beden eşyaya gömülmüyor, eşya yere girmiyor.
     static void Backs()
     {
-        float L(string id, int n = 1) { var d = ItemCatalog.Get(id); return Balance.Front(d.Mass / n, .36f + d.Size.z / 2); } Ok(L("vase") < 3 && L("vase") < L("box") && L("box") < L("books") && L("books") < L("washer") && L("washer") < 20 && L("washer", 2) < L("washer"), "geriye yaslanma ağırlıkla artmıyor");
+        float L(string id, int n = 1) { var d = ItemCatalog.Get(id); return Balance.Front(d.Mass / n, Ahead(d)); } Ok(L("vase") < 3 && L("vase") < L("box") && L("box") < L("books") && L("books") < L("washer") && L("washer") < 20 && L("washer", 2) < L("washer"), "geriye yaslanma ağırlıkla artmıyor");
         Console.WriteLine($"geriye yaslanma: vazo {L("vase"):F0}°, koli {L("box"):F0}°, kitap {L("books"):F0}°, berjer {L("armchair"):F0}°, makine {L("washer"):F0}°, iki kişi makine {L("washer", 2):F0}°");
         var man = Man("usta"); var it = ItemCatalog.Get("washer"); foreach (float yaw in new[] { 0f, 90f }) foreach (float floor in new[] { 0f, .6f })
         {
@@ -130,13 +228,13 @@ static class Tests
         var d0 = Man("usta"); float slow = 0, worst = 0; string at = "";
         foreach (var it in ItemCatalog.All)
         {
-            if (it.Team) continue; var ext = it.Size / 2; float strength = new Save().Strength, y = ext.y, v = 0, lift = y - LiftMath.Rest(ext), top = 0, land = -1, tDown = 0; bool down = false; int hold = 0; var pose = new BodyPose(d0) { Counter = Balance.Front(it.Mass, .36f + ext.z) }; const float dt = .01f; float last = 0;
+            if (it.Team) continue; var ext = it.Size / 2; float strength = new Save().Strength, y = ext.y, v = 0, lift = y - LiftMath.Rest(ext), top = 0, land = -1, tDown = 0; bool down = false; int hold = 0; var pose = new BodyPose(d0) { Counter = Balance.Front(it.Mass, Ahead(it)) }; const float dt = .01f; float last = 0;
             for (int i = 0; i < 1200; i++)
             {
                 if (i == 400) down = true; lift = down ? Mathf.MoveTowards(lift, LiftMath.Bottom, LiftMath.Pace(it.Mass, it.Fragile, true) * dt) : Mathf.MoveTowards(lift, 0, LiftMath.Pace(it.Mass, it.Fragile, false) * dt); float goal = LiftMath.Height(ext, lift, down ? .7f : 0), gv = (goal - last) / dt; last = goal; if (i == 0) gv = 0;
                 float F = -9.81f * it.Mass; for (int h = 0; h < 2; h++) F += CarryMath.Hand(new Vector3(0, goal, 0), new Vector3(0, y, 0), new Vector3(0, v, 0), new Vector3(0, Mathf.Clamp(gv, -2.5f, 2.5f), 0), it.Mass / 2, strength / 2).y; v += F / it.Mass * dt; y += v * dt; if (y < ext.y) { if (down && land < 0) land = -v; y = ext.y; v = Mathf.Max(v, 0); }
                 if (!down) top = Mathf.Max(top, y); else { tDown += dt; hold = LiftMath.Supported(y, goal, Mathf.Abs(v)) ? hold + 1 : 0; }
-                if (i % 2 == 0) { var c = new Vector3(0, y, .36f + ext.z); var hh = Hold2(it, 0, c).Select(h0 => GripTable.AboveFloor(h0, 0)).ToArray(); pose.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1, 3), _ => 0, i * dt, .02f); if (i > 60) for (int s = 0; s < 2; s++) { string e = s == 0 ? ".L" : ".R"; var palm = Vector3.Lerp(pose.P[d0.Index("wrist" + e)], pose.P[d0.Index("finger3-1" + e)], .78f) + hh[s].Palm * .026f; float gap = (palm - hh[s].Pos).magnitude; if (gap > worst) { worst = gap; at = $"{it.Id} y={y:F2} el={hh[s].Pos.y:F2}"; } } }
+                if (i % 2 == 0) { var c = new Vector3(0, y, Ahead(it, -1, y - LiftMath.Rest(ext))); var hh = Hold2(it, 0, c).Select(h0 => GripTable.AboveFloor(h0, 0)).ToArray(); pose.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1, 3), _ => 0, i * dt, .02f); if (i > 60) for (int s = 0; s < 2; s++) { string e = s == 0 ? ".L" : ".R"; var palm = Vector3.Lerp(pose.P[d0.Index("wrist" + e)], pose.P[d0.Index("finger3-1" + e)], .78f) + hh[s].Palm * .026f; float gap = (palm - hh[s].Pos).magnitude; if (gap > worst) { worst = gap; at = $"{it.Id} y={y:F2} el={hh[s].Pos.y:F2}"; } } }
                 if (hold > 8) break;
             }
             Ok(top > LiftMath.Rest(ext) - .12f, $"{it.Id} kalkmadı {top:F2}"); Ok(hold > 8, it.Id + " yere inmedi"); Ok(land >= 0 && DamageRules.Hit(it, land, 1, 1) == 0, $"{it.Id} yavaş bırakınca hasar aldı ({land:F2} m/s)"); Ok(tDown > .35f && tDown < 5, $"{it.Id} bırakma süresi {tDown:F1}"); slow = Mathf.Max(slow, land);
@@ -159,7 +257,7 @@ static class Tests
             }
             Ok(x >= 60, $"60 metre bitmedi (dinlenme={rests}) {x:F0}"); Ok(slowest > .15f, "tamamen durdu " + slowest); if (rests) Ok(maxBack < BackRules.Bad && breaks > 0 && breaks < 9, $"dinlenen adam {maxBack:F0} ağrı, {breaks} mola"); else Ok(maxBack > BackRules.Bad, "dinlenmeyenin beli ağrımadı " + maxBack); Console.WriteLine($"60 m, {it.Mass} kg, {(rests ? "dinlenerek" : "dinlenmeden")}: {t:F0} sn, en çok bel ağrısı {maxBack:F0}, {breaks} mola, en yavaş {slowest:F2} m/s");
         }
-        Ok(BackRules.Drop(60) > BackRules.Drop(6) && BackRules.Rate(.2f, 1, true, false, true) < 0, "hafif yük bel ağrıtmaz");
+        Ok(BackRules.Drop(60) > BackRules.Drop(6) && BackRules.Rate(.2f, 1, true, false, true) < 0, "hafif yük bel ağrıtmaz"); Ok(BackRules.Rate(1, 0, false, false, true) < -5, "eli boşken bel ağrımamalı");
     }
 
     static void Advice()
@@ -339,18 +437,23 @@ static class Tests
         }
         BodyPose Run(BodyPose h, Vector3 vel, HandHold[] hands, float load, int steps, Vector3 look, float yaw = 0) { for (int i = 0; i < steps; i++) h.Step(vel * (i * .016f - steps * .016f), yaw, vel, load, 0, hands, look, _ => 0, i * .016f, .016f); return h; }
         HandHold[] Hold(string id, Vector3 pos, Quaternion rot) { int k = GripTable.Nearest(rot); return new[] { 0, 1 }.Select(s => GripTable.Hold(ItemCatalog.Get(id), k, s).Turn(rot, pos)).ToArray(); }
-        foreach (int k in Enumerable.Range(0, 8)) { Human("adim" + k, "usta", h => Run(h, new Vector3(0, 0, 1.6f), null, 0, 120 + k * 7, new Vector3(0, 1.6f, 9))); Human("yuk" + k, "usta", h => Run(h, new Vector3(0, 0, .8f), Hold("box", new Vector3(0, 1.0f, .36f + .21f), Quaternion.identity), .4f, 120 + k * 8, new Vector3(0, 1.6f, 9))); }
+        foreach (int k in Enumerable.Range(0, 8)) { Human("adim" + k, "usta", h => Run(h, new Vector3(0, 0, 1.6f), null, 0, 120 + k * 7, new Vector3(0, 1.6f, 9))); Human("yuk" + k, "usta", h => Run(h, new Vector3(0, 0, .8f), Hold("box", new Vector3(0, 1.0f, Ahead(ItemCatalog.Get("box"))), Quaternion.identity), .4f, 120 + k * 8, new Vector3(0, 1.6f, 9))); }
         Human("dinlen", "usta", h => { h.Stoop = true; for (int i = 0; i < 60; i++) h.Step(Vector3.zero, 0, Vector3.zero, 0, .9f, h.Knees(Vector3.zero, 0), new Vector3(0, .6f, 3), _ => 0, i * .016f, .016f); return h; });
         foreach (var who in new[] { "usta", "cirak" }) { var fwd = new Vector3(0, 1.6f, 5); Human(who, who, h => Run(h, default, null, 0, 40, fwd)); Human(who + "-yuru", who, h => Run(h, new Vector3(0, 0, 1.4f), null, 0, 71, fwd)); }
         foreach (var who in women) Human(who, who, h => Run(h, default, null, 0, 40, new Vector3(0, 1.5f, 5)));
-        string carry = ""; foreach (var (id, who, lift, load) in new[] { ("washer", "usta", 0f, .9f), ("sofa", "cirak", 0f, .7f), ("box", "cirak", 0f, .2f), ("wardrobe", "usta", 0f, .9f), ("nightstand", "usta", -.55f, .3f), ("books", "usta", -.86f, .3f) }) { var e = ItemCatalog.Get(id).Size / 2; float y = Mathf.Max(e.y + .14f, .9f + Mathf.Min(e.y * .35f, .3f)) + lift, z = .36f + e.z; var pos = new Vector3(0, y, z); Human("tasi-" + id, who, h => Run(h, new Vector3(0, 0, .8f), Hold(id, pos, Quaternion.identity), load, 55, new Vector3(.4f, 1.3f, 4)), load); carry += $"{(carry == "" ? "" : ",")}\"{id}\":[{y},{z}]"; }
-        void Held(string label, ItemDef it, int k, float lift) { var q = k < 0 ? Quaternion.identity : GripTable.Pose(k); var e = CarryMath.Extents(q, it.Size); float y = LiftMath.Rest(e) + lift; var pos = new Vector3(0, y, .36f + e.z); Human("tasi-" + label, "usta", h => Run(h, default, Hold(it.Id, pos, q), .4f, 60, new Vector3(0, 1.4f, 4)), .3f); carry += $",\"{label}\":[{y},{pos.z},{q.x},{q.y},{q.z},{q.w},\"{it.Id}\"]"; }
+        string carry = ""; foreach (var (id, who, lift, load) in new[] { ("washer", "usta", 0f, .9f), ("sofa", "cirak", 0f, .7f), ("box", "cirak", 0f, .2f), ("wardrobe", "usta", 0f, .9f), ("nightstand", "usta", -.55f, .3f), ("books", "usta", -.86f, .3f) }) { var e = ItemCatalog.Get(id).Size / 2; float y = LiftMath.Rest(e) + lift, z = Ahead(ItemCatalog.Get(id), -1, lift); var pos = new Vector3(0, y, z); Human("tasi-" + id, who, h => Run(h, new Vector3(0, 0, .8f), Hold(id, pos, Quaternion.identity), load, 55, new Vector3(.4f, 1.3f, 4)), load); carry += $"{(carry == "" ? "" : ",")}\"{id}\":[{y},{z}]"; }
+        void Held(string label, ItemDef it, int k, float lift) { var q = k < 0 ? Quaternion.identity : GripTable.Pose(k); var e = CarryMath.Extents(q, it.Size); float y = LiftMath.Rest(e) + lift; var pos = new Vector3(0, y, Ahead(it, k, lift)); Human("tasi-" + label, "usta", h => Run(h, default, Hold(it.Id, pos, q), .4f, 60, new Vector3(0, 1.4f, 4)), .3f); carry += $",\"{label}\":[{y},{pos.z},{q.x},{q.y},{q.z},{q.w},\"{it.Id}\"]"; }
         for (int k = 0; k <= 5; k++)
         {
             var it = ItemCatalog.Get("washer"); float u = Mathf.Max(0, k - 1) / 4f; var e = it.Size / 2; var lie = new BodyPose(HumanData.Load(File.ReadAllBytes(Path.Combine(res, "usta.bytes")))); var f = BackCarry.At(u, e, it.Mass, lie.HipY, 0); var q = Quaternion.Euler(f.Tilt, 0, 0); if (k == 0) { f.Crouch = f.Lean = 0; }
             Human("tasi-sirt" + k, "usta", h => { h.Haul = 1; h.HaulCrouch = f.Crouch; h.HaulLean = f.Lean; return Run(h, k == 5 ? new Vector3(0, 0, .8f) : default, k == 0 ? null : new[] { 0, 1 }.Select(s => BackCarry.Hold(u, e, s).Turn(q, f.Item)).ToArray(), .6f, 75, new Vector3(0, 1.4f, 5)); }, k > 1 ? .7f : 0); carry += $",\"sirt{k}\":[{f.Item.y},{f.Item.z},{q.x},{q.y},{q.z},{q.w},\"washer\"]";
         }
-        foreach (var id in new[] { "vase", "box", "books", "armchair", "washer" }) { var it = ItemCatalog.Get(id); var e = it.Size / 2; var pos = new Vector3(0, LiftMath.Rest(e), .36f + e.z); Human("tasi-denge-" + id, "usta", h => { h.Counter = Balance.Front(it.Mass, pos.z); return Run(h, default, Hold(id, pos, Quaternion.identity), Mathf.Clamp01(it.Mass / 44), 60, new Vector3(0, 1.4f, 5)); }, Mathf.Clamp01(it.Mass / 60)); carry += $",\"denge-{id}\":[{pos.y},{pos.z},0,0,0,1,\"{id}\"]"; }
+        foreach (var id in new[] { "vase", "box", "books", "armchair", "washer" }) { var it = ItemCatalog.Get(id); var e = it.Size / 2; var pos = new Vector3(0, LiftMath.Rest(e), Ahead(it)); Human("tasi-denge-" + id, "usta", h => { h.Counter = Balance.Front(it.Mass, pos.z); return Run(h, default, Hold(id, pos, Quaternion.identity), Mathf.Clamp01(it.Mass / 44), 60, new Vector3(0, 1.4f, 5)); }, Mathf.Clamp01(it.Mass / 60)); carry += $",\"denge-{id}\":[{pos.y},{pos.z},0,0,0,1,\"{id}\"]"; }
+        foreach (var id in OnShoulder) for (int n = 0; n < 4; n++)
+        {
+            var it = ItemCatalog.Get(id); var l = GripTable.Loaded.Shoulders(id).Where(k => k.Side == (n < 3 ? 1 : 0)).ToList(); if (l.Count == 0) continue; var o = l[Math.Min(l.Count - 1, n < 3 ? n : 0)]; var q = GripTable.Pose(o.Pose); var hh = new HandHold[2]; hh[o.Side] = o.H.Turn(q, o.At);
+            Human($"tasi-omuz{n}-{id}", "usta", h => { h.Free[1 - o.Side] = true; h.Peek = new Vector2((o.Side == 1 ? -1 : 1) * Balance.Side(it.Mass), 0); return Run(h, n == 1 ? new Vector3(0, 0, 1.1f) : default, hh, .3f, 70, new Vector3(0, 1.5f, 6)); }); carry += $",\"omuz{n}-{id}\":[{o.At.y},{o.At.z},{q.x},{q.y},{q.z},{q.w},\"{id}\",{o.At.x}]";
+        }
         string tut = Environment.GetEnvironmentVariable("TUT") ?? ""; if (tut != "") foreach (var it in ItemCatalog.All) { int k = int.Parse(tut); Held($"t{k}-{it.Id}", it, k == 0 ? -1 : k, 0); }
         string spots = string.Join(",", p.Spots.Concat(p.TruckSpots).Select(s => $"[\"{s.Item}\",{s.Pos.x},{s.Pos.y},{s.Pos.z},{s.Yaw}]"));
         File.WriteAllText(Path.Combine(dir, "meshes.json"), $"{{\"SW\":{p.SW},\"S0\":{p.S0},\"D\":{p.D},\"Y\":{p.FloorY},\"Ax0\":{p.Ax0},\"Ax1\":{p.Ax1},\"MidX\":{p.MidX},\"CorrZ\":{p.CorrZ},\"BackZ\":{p.BackZ},\"posts\":[{string.Join(",", p.LampPosts.Select(q => $"[{q.x},{q.y},{q.z}]"))}],\"lamps\":[{string.Join(",", p.Lamps.Select(q => $"[{q.Pos.x},{q.Pos.y},{q.Pos.z}]"))}],\"spots\":[{spots}],\"women\":[{string.Join(",", women.Select(n => $"\"{n}\""))}],\"carry\":{{{carry}}},\"models\":[{string.Join(",", mod)}],\"decor\":[{decor}],\"humans\":[{string.Join(",", hum)}],\"meshes\":[{string.Join(",", js)}]}}");
