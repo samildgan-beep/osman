@@ -27,10 +27,17 @@ Shader "Hidden/Hamal/Post"
         for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { float2 u = i.uv + (float2(x, y) + .5) * _MainTex_TexelSize.xy; float k = saturate(1 - abs(viewPos(u, m).z - z) / (.02 * z + .02)) * saturate(dot(n, m)) + .001; s += tex2D(_MainTex, u).r * k; w += k; }
         return float4((s / w).xxx, 1);
     }
+    // ACES (Stephen Hill uyarlaması): parlak renkler beyaza kesilmeden yumuşar, koyular koyu kalır
+    float3 aces (float3 c)
+    {
+        c /= .6; c = float3(dot(c, float3(.59719, .35458, .04823)), dot(c, float3(.076, .90834, .01566)), dot(c, float3(.0284, .13383, .83777)));
+        c = (c * (c + .0245786) - .000090537) / (c * (.983729 * c + .432951) + .238081);
+        return saturate(float3(dot(c, float3(1.60475, -.53108, -.07367)), dot(c, float3(-.10208, 1.10813, -.00605)), dot(c, float3(-.00327, -.07276, 1.07602))));
+    }
     float4 final (v2f_img i) : SV_Target
     {
         float3 c = tex2D(_MainTex, i.uv).rgb; if (_Ao > 0) { float a = lerp(1, tex2D(_AoTex, i.uv).r, _Ao * saturate(1.6 - dot(c, .33) * .7)); c *= lerp(float3(a, a, a), 1, c * .35 * (1 - a)); }
-        c = (c + tex2D(_BloomTex, i.uv).rgb * .5) * _Exposure; c = saturate((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14));
+        c = (c + tex2D(_BloomTex, i.uv).rgb * .5) * _Exposure; c = aces(c);
         c = lerp(c, c * float3(1.05, 1, .92), _Warm); float l = dot(c, float3(.3, .59, .11)); c = lerp(l.xxx, c, 1.08) + (ign(i.uv * _MainTex_TexelSize.zw + frac(_Time.y) * 60) - .5) * .012;
         float2 d = i.uv - .5; float v = dot(d, d); c *= 1 - v * .5; c = lerp(c, float3(.5, .03, .01), saturate(v * 2.2 - .25) * _Strain);
         return float4(c, 1);

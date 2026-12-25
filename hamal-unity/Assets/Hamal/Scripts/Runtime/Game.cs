@@ -66,7 +66,7 @@ namespace Hamal
 
         void LateUpdate()
         {
-            if (!Job) return; cam.backgroundColor = RenderSettings.fogColor; var p = Job.Player; post.Exposure = Job.C.Has(Mod.Night) ? 1.35f : 1.05f;
+            if (!Job) return; cam.backgroundColor = RenderSettings.fogColor; var p = Job.Player; post.Exposure = Job.C.Has(Mod.Night) ? 1.25f : 1.05f;
             if (!p) { float a = Time.unscaledTime * .05f + .4f; var c = new Vector3(Job.Plan.SW / 2 + 3, Job.Plan.FloorY * .4f + 1.5f, 1); var at = c + new Vector3(Mathf.Sin(a) * 7 - 3, 2.4f, -13.4f + Mathf.Cos(a) * 1.5f); cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(c - at)); cam.fieldOfView = 55; post.Strain = 0; return; }
             if (Time.timeScale == 0) return; float dt = Time.deltaTime; if (p.Item && Time.time - p.Item.LastHit < .05f) shake = .035f; shake = Mathf.MoveTowards(shake, 0, dt * .1f); post.Strain = Mathf.Clamp01(p.Tired * 1.6f - .9f); var rot = p.LookRot;
             post.Ao = Job.C.Has(Mod.Night) ? .7f : .9f; if (p.First) { cam.fieldOfView = 72; cam.transform.SetPositionAndRotation(p.Rig.EyePos + rot * Vector3.forward * .03f, rot); }

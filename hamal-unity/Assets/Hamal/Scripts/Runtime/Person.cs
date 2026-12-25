@@ -73,7 +73,7 @@ namespace Hamal
         {
             var g = new GameObject("Oyuncu"); g.transform.SetParent(job.transform, false); var p = g.AddComponent<Player>(); var s = job.Save;
             p.Setup(job, job.Plan.PlayerSpawn, 0, "usta"); p.Strength = s.Strength; p.Stamina = p.StaminaMax = s.StaminaMax; p.Wrist = s.Wrist;
-            if (s.Level(Up.Headlamp) > 0) { p.headlamp = new GameObject("Kafa lambası").AddComponent<Light>(); p.headlamp.transform.SetParent(job.transform, false); p.headlamp.type = LightType.Spot; p.headlamp.spotAngle = 75; p.headlamp.range = 14; p.headlamp.intensity = 2.2f; p.headlamp.color = new Color(1, .95f, .82f); }
+            if (s.Level(Up.Headlamp) > 0) { p.headlamp = new GameObject("Kafa lambası").AddComponent<Light>(); p.headlamp.transform.SetParent(job.transform, false); p.headlamp.type = LightType.Spot; p.headlamp.spotAngle = 75; p.headlamp.range = 14; p.headlamp.intensity = 4; p.headlamp.color = new Color(1, .95f, .82f); }
             return p;
         }
 
