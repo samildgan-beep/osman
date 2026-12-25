@@ -40,6 +40,9 @@ namespace Hamal.Core
         public int Language = -1;
         public float Volume = .8f, Sensitivity = 1f;
 
+        /// Deneme bölümünün numarası (0: gerçek oyun). Kaydedilmez.
+        [NonSerialized] public int Trial;
+
         public int Rep { get { return (int)Mathf.Sqrt(Xp / 60f); } }
         public int Level(Up u) { return Levels[(int)u]; }
         /// Taşıyıcının iki elle uygulayabildiği toplam kuvvet (N).
@@ -103,7 +106,7 @@ namespace Hamal.Core
         /// Deneme bölümü: ün, para ve gün şartı olmadan istenen bölümün işlerini açar. Kendi kaydı değişmez.
         public static Save Trial(Save s, int chapter, bool gear)
         {
-            int rep = Mathf.Min(chapter - 1, 11); var t = new Save { Day = chapter, Xp = rep * rep * 60 + 1, Seed = 20261, Money = s.Money, Tips = s.Tips, Language = s.Language, Volume = s.Volume, Sensitivity = s.Sensitivity, InvertY = s.InvertY, LeftHanded = s.LeftHanded };
+            int rep = Mathf.Min(chapter - 1, 11); var t = new Save { Trial = chapter, Day = chapter, Xp = rep * rep * 60 + 1, Seed = 20261, Money = s.Money, Tips = s.Tips, Language = s.Language, Volume = s.Volume, Sensitivity = s.Sensitivity, InvertY = s.InvertY, LeftHanded = s.LeftHanded };
             for (int i = 0; i < t.Levels.Length; i++) t.Levels[i] = gear ? Upgrades[i].Max : s.Levels[i]; return t;
         }
 
@@ -129,6 +132,10 @@ namespace Hamal.Core
             var pool = ItemCatalog.All.FindAll(d => d.MinRep <= rep + slot && CanLift(s, d));
             int n = Mathf.Clamp(1 + slot + r.Int(0, 2) + rep / 5, 1, 6);
             for (int i = 0; i < n; i++) c.Items.Add(r.Pick(pool));
+            if (s.Trial > 0)
+            {   // Deneme bölümlerinde her eşya en az bir işte çıkar; buzdolabı daha ilk bölümdedir
+                int k = (s.Trial - 1) * 3 + slot; var must = k == 1 ? ItemCatalog.Get("fridge") : ItemCatalog.All[Mathf.Min(k * ItemCatalog.All.Count / (Chapters * 3), ItemCatalog.All.Count - 1)]; if (CanLift(s, must) && !c.Items.Contains(must)) c.Items[0] = must;
+            }
             c.Items.Sort((a, b) => b.Mass.CompareTo(a.Mass)); // ağırlar kasanın önüne
             if (rep >= 1 || slot == 2)
             {

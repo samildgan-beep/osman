@@ -93,7 +93,7 @@ static class Tests
     static void Chapters()
     {   // Deneme bölümleri: 12 bölümün hepsinde üç iş çıkıyor, bütün eşyalar ve zorluklar görülüyor, asıl kayıt değişmiyor
         var save = new Save(); var seen = new HashSet<string>(); Mod mods = 0; int favours = 0; for (int k = 1; k <= Company.Chapters; k++) foreach (bool gear in new[] { true, false }) { var o = Company.Offers(Company.Trial(save, k, gear)); Ok(o.Count == 3, $"bölüm {k}: {o.Count} iş"); if (gear) foreach (var c in o) { foreach (var d in c.Items) seen.Add(d.Id); mods |= c.Mods; favours += Errand.For(c, c.Plan()).Count; } }
-        Ok(save.Day == 1 && save.Xp == 0 && save.Levels.All(l => l == 0), "deneme asıl kaydı değiştirdi"); Ok(seen.Count > 20, "bölümlerde az eşya: " + seen.Count); Ok(mods == (Mod)63, "bölümlerde eksik zorluk: " + mods); Console.WriteLine($"bölümler: {seen.Count}/26 eşya, zorluklar {mods}, {favours} ek görev");
+        Ok(save.Day == 1 && save.Xp == 0 && save.Levels.All(l => l == 0), "deneme asıl kaydı değiştirdi"); Ok(seen.Count == ItemCatalog.All.Count, "bölümlerde az eşya: " + seen.Count); Ok(Company.Offers(Company.Trial(save, 1, true))[1].Items.Exists(d => d.Id == "fridge"), "ilk bölümde buzdolabı yok"); Ok(mods == (Mod)63, "bölümlerde eksik zorluk: " + mods); Console.WriteLine($"bölümler: {seen.Count}/26 eşya, zorluklar {mods}, {favours} ek görev");
     }
     static HumanData Man(string who) => HumanData.Load(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Here())!, "../../Assets/Hamal/Resources/Humans", who + ".bytes")));
 
