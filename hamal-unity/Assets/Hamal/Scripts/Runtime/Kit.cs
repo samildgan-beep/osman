@@ -17,6 +17,7 @@ namespace Hamal
     /// Unity 2021–6 arası adı değişen API'ler tek yerde.
     public static class Compat
     {
+        public static void Halt(Rigidbody b) { SetVel(b, Vector3.zero); b.angularVelocity = Vector3.zero; }
 #if UNITY_6000_0_OR_NEWER
         public static Vector3 Vel(Rigidbody b) { return b.linearVelocity; }
         public static void SetVel(Rigidbody b, Vector3 v) { b.linearVelocity = v; }

@@ -8,9 +8,9 @@ namespace Hamal
     public sealed class Job : MonoBehaviour
     {
         public Contract C; public BuildingPlan Plan; public Save Save; public Player Player; public Partner Partner; public readonly List<ItemBody> Items = new List<ItemBody>();
-        public float Seconds, StairLight = 40; public int BuildingCost; public bool Showcase; public string Message = ""; public float MessageUntil; public bool MessageBad; public System.Action Finished; public Host Lady; public string Guidance = ""; public float GuideUntil; public Vector2 GuideArrow; public string Speech = "", Speaker = ""; public float SpeechUntil;
+        public float Seconds, StairLight = 40; /* sert çarpma sayısı: para kesilmez, ev sahibi iş sonunda pazarlıkta kullanır */ public int Bumps; public bool Showcase; public string Message = ""; public float MessageUntil; public bool MessageBad; public System.Action Finished; public Host Lady; public string Guidance = ""; public float GuideUntil; public Vector2 GuideArrow; public string Speech = "", Speaker = ""; public float SpeechUntil;
         /// Son temas: hangi taraf, nerede, ne kadar zarar
-        public Side TouchSide; public Vector3 TouchAt; public float TouchUntil, TouchLoss; public int TouchCost;
+        public Side TouchSide; public Vector3 TouchAt; public float TouchUntil, TouchLoss; public bool TouchWall; public Walkway Ways;
         readonly List<Light> lamps = new List<Light>(); readonly Dictionary<Spot, GameObject> ghosts = new Dictionary<Spot, GameObject>(); Light sun; Material ghostMat, sky; ReflectionProbe probe; ParticleSystem rain; float tick, done;
         public int Delivered { get { return Items.FindAll(i => i.Delivered && !i.Extra).Count; } } public int Count { get { return Items.FindAll(i => !i.Extra).Count; } }
         /// Yeşil yerler: işin eşyaları ve açılan ek görevler
@@ -20,7 +20,7 @@ namespace Hamal
 
         public static Job Create(Contract c, Save s, bool showcase)
         {
-            var j = new GameObject("İş").AddComponent<Job>(); j.C = c; j.Save = s; j.Showcase = showcase; j.Plan = c.Plan(); j.Build(); return j;
+            var j = new GameObject("İş").AddComponent<Job>(); j.C = c; j.Save = s; j.Showcase = showcase; j.Plan = c.Plan(); j.Ways = new Walkway(j.Plan); j.Build(); return j;
         }
 
         void Build()
@@ -71,21 +71,20 @@ namespace Hamal
             if (p.Kind == "shoes") { h = .16f; for (int i = 0; i < 4; i++) k.Add(new Box(new Vector3(-.15f + i * .1f, .06f, i / 2 * .05f), new Vector3(.08f, .11f, .27f), Mat.Rubber, i < 2 ? new Color(.2f, .13f, .1f) : blue, Solid.Visual)); }
             
             var g = new GameObject(p.Kind) { layer = Layers.Prop }; g.transform.SetParent(transform, false); g.transform.position = p.Pos; if (k.Count > 0) MeshKitUnity.Combine(k, g.transform, true, .02f); else { string id = p.Kind == "vase" ? "vase" : "d_pot"; var a = new GameObject(id).transform; a.SetParent(g.transform, false); float size = h / ArtKit.Size(id).y; a.localScale = Vector3.one * size; a.localPosition = new Vector3(0, h / 2, 0); ArtKit.Build(id, a, null); } var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0, h / 2, 0); c.size = new Vector3(p.Kind == "shoes" ? .42f : .26f, h, .28f); var b = g.AddComponent<Rigidbody>(); b.mass = 3; b.interpolation = RigidbodyInterpolation.Interpolate;
-            var r = g.AddComponent<Prop>(); r.OnHit = s => { if (s < .7f || p.Kind == "shoes") return; Fx.Glass(g.transform.position + Vector3.up * .2f); Sfx.Play("glass", g.transform.position, .8f, 1.2f); BuildingDamage(p.Cost, g.transform.position); Say(L.T("Saksı kırıldı! −", "You broke a pot! −") + p.Cost + " ₺", true); g.SetActive(false); };
+            var r = g.AddComponent<Prop>(); r.OnHit = s => { if (s < .7f || p.Kind == "shoes") return; Fx.Glass(g.transform.position + Vector3.up * .2f); Sfx.Play("glass", g.transform.position, .8f, 1.2f); Bumps += 2; HostSay(Talk.Wall); Say(p.Kind == "vase" ? L.T("Vazo kırıldı!", "You broke a vase!") : L.T("Saksı kırıldı!", "You broke a flowerpot!"), true); g.SetActive(false); };
         }
 
         public void Say(string m, bool bad) { Message = m; MessageBad = bad; MessageUntil = Time.time + 3.5f; }
-        public void BuildingDamage(int cost, Vector3 at) { BuildingCost += cost; }
         public void Tip(int i) { if (!Showcase && Save.Tip(i)) Game.I.Card(i); }
         public void HostSay(Talk t) { if (Lady) Lady.Say(t); }
 
         /// Taşınan eşya bir yere değdi: yönü ve zararı arayüze yazar.
-        public void Touched(ItemBody it, Vector3 at, Vector3 normal, float loss, int cost)
+        public void Touched(ItemBody it, Vector3 at, Vector3 normal, float loss, bool wall)
         {
-            if (loss > .03f) HostSay(Talk.Hurt); else if (cost > 0) HostSay(Talk.Wall); if (!Player || Player.Item != it) return;
+            if (loss > .03f) HostSay(Talk.Hurt); else if (wall) HostSay(Talk.Wall); if (!Player || Player.Item != it) return;
             var side = ContactAdvice.Where(Quaternion.Euler(0, -Player.LookYaw, 0) * (at - it.transform.position), CarryMath.Extents(Quaternion.Euler(0, Player.Yaw - Player.LookYaw, 0) * Player.Hold, it.Def.Size), normal.y); // sağ-sol, ekranda görülen yöndür
             if (side == Side.Bottom && Player.Mode != Grip.Carry) return;
-            bool hard = loss > .004f || cost > 0; if (!hard && Time.time < TouchUntil && (TouchLoss > 0 || TouchCost > 0)) return; TouchSide = side; TouchAt = at; TouchLoss = loss; TouchCost = cost; TouchUntil = Time.time + (hard ? 2.6f : 1.1f); Tip(3);
+            bool hard = loss > .004f || wall; if (!hard && Time.time < TouchUntil && (TouchLoss > 0 || TouchWall)) return; TouchSide = side; TouchAt = at; TouchLoss = loss; TouchWall = wall; TouchUntil = Time.time + (hard ? 2.6f : 1.1f); Tip(3);
         }
         public void PressSwitch() { Sfx.Play("switch", Player.Eye, .7f, 1); if (C.Has(Mod.Blackout)) Say(L.T("Elektrik kesik.", "The power is out."), true); else StairLight = 45; }
 
@@ -134,7 +133,7 @@ namespace Hamal
             if ((ask += Time.deltaTime) < 3) return; ask = 0; var e = Errands[Asked]; favours[Asked].Open = true; Asked++; Goal(e.To); ghostsRefresh = true; Lady.Ask(e.Ask); Sfx.Ui("click"); Say(L.T("Ek görev: ", "Extra task: ") + e.Item.Name + " → " + Errand.Place(e.To.Room) + "  +" + e.Pay + " ₺", false); MessageUntil = Time.time + 7;
         }
         System.Collections.IEnumerator Settle(ItemBody it, Spot s) { var p = it.transform.position; var q = it.transform.rotation; float lift = .04f + (1 - Mathf.Clamp01(it.transform.up.y)) * .3f; for (float t = 0; t < 1 && it.Delivered; t += Time.deltaTime * 3) { float k = Mathf.SmoothStep(0, 1, t); it.transform.SetPositionAndRotation(Vector3.Lerp(p, s.Pos, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * lift), Quaternion.Slerp(q, Quaternion.Euler(0, s.Yaw, 0), k)); yield return null; } }
-        void Celebrate(ItemBody it) { ghostsRefresh = true; if (it.Extra) { int pay = Mathf.RoundToInt(Errands[favours.IndexOf(it)].Pay * it.Condition); ErrandPay += pay; ask = 0; } HostSay(Items.TrueForAll(i => i == it || i.Delivered) ? Talk.Bye : Talk.Done); Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
+        void Celebrate(ItemBody it) { ghostsRefresh = true; if (it.Extra) { int pay = Mathf.RoundToInt(Errands[favours.IndexOf(it)].Pay * it.Condition); ErrandPay += pay; ask = 0; } if (Lady) Lady.Received(it, Items.TrueForAll(i => i == it || i.Delivered)); Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
         bool ghostsRefresh;
         void LateUpdate()
         {
@@ -142,7 +141,7 @@ namespace Hamal
             if (!ghostsRefresh && Player && !Player.Item) return; ghostsRefresh = false; foreach (var g in ghosts) { bool free = !Items.Exists(i => i.Goal == g.Key); bool hot = !Player || !Player.Item || Player.Item.Def.Id == g.Key.Item; bool open = !refused || Plan.Spots.Contains(g.Key); g.Value.SetActive(free && hot && open); }
         }
 
-        public JobResult Result() { var q = new List<float>(); foreach (var i in Items) if (i.Delivered && !i.Extra) q.Add(i.Condition); return Company.Settle(C, q, Seconds, BuildingCost, ErrandPay); }
+        public JobResult Result() { var q = new List<float>(); foreach (var i in Items) if (i.Delivered && !i.Extra) q.Add(i.Condition); return Company.Settle(C, q, Seconds, ErrandPay); }
         void OnDestroy() { if (sky) Destroy(sky); if (ghostMat) Destroy(ghostMat); }
     }
 
@@ -165,7 +164,7 @@ namespace Hamal
         float Flat(Vector3 p) { p -= d.Hinge; return Mathf.Abs(p.y) > 1.5f ? 99 : new Vector2(p.x, p.z).magnitude; }
     }
 
-    /// Sahanlıkta dolaşan kedi: yaklaşınca kenara çekilir, çarpılırsa ceza yazar.
+    /// Sahanlıkta dolaşan kedi: yaklaşınca kenara çekilir, çarpılırsa miyavlar.
     public sealed class Cat : MonoBehaviour
     {
         Job job; float t, wait, cool; readonly List<Transform> legs = new List<Transform>(); Transform tail; Rigidbody body;
@@ -175,7 +174,7 @@ namespace Hamal
             k.Tube(new Vector3(0, .2f, -.13f), new Vector3(0, .21f, .12f), .078f, .07f, o); k.Sphere(new Vector3(0, .29f, .2f), new Vector3(.068f, .06f, .062f), o); k.Sphere(new Vector3(0, .272f, .25f), new Vector3(.03f, .022f, .025f), w); foreach (int s in new[] { -1, 1 }) { k.Tube(new Vector3(s * .04f, .33f, .19f), new Vector3(s * .046f, .372f, .19f), .02f, .004f, o, 8); k.Sphere(new Vector3(s * .027f, .303f, .252f), Vector3.one * .011f, new Color(.1f, .25f, .08f), 8); } k.Object("Gövde", g.transform, m);
             for (int i = 0; i < 4; i++) { k = new MeshKit(); k.Tube(Vector3.zero, Vector3.down * .15f, .024f, .019f, i > 1 ? w : o, 8); var l = k.Object("Bacak", g.transform, m).transform; l.localPosition = new Vector3(i % 2 == 0 ? -.045f : .045f, .17f, i < 2 ? .1f : -.11f); c.legs.Add(l); } k = new MeshKit(); k.Tube(Vector3.zero, new Vector3(0, .26f, -.09f), .02f, .013f, o, 8); c.tail = k.Object("Kuyruk", g.transform, m).transform; c.tail.localPosition = new Vector3(0, .24f, -.18f);
             var b = g.AddComponent<BoxCollider>(); b.center = new Vector3(0, .2f, .03f); b.size = new Vector3(.17f, .36f, .5f); c.body = g.AddComponent<Rigidbody>(); c.body.isKinematic = true; c.body.interpolation = RigidbodyInterpolation.Interpolate;
-            var p = g.AddComponent<Prop>(); p.Soft = true; p.OnHit = s => { if (Time.time < c.cool || s < .4f) return; c.cool = Time.time + 3; Sfx.Play("meow", g.transform.position, 1, 1.25f); j.BuildingDamage(30, g.transform.position); j.Say(L.T("Kediye dikkat! −30 ₺", "Mind the cat! −30 ₺"), true); };
+            var p = g.AddComponent<Prop>(); p.Soft = true; p.OnHit = s => { if (Time.time < c.cool || s < .4f) return; c.cool = Time.time + 3; Sfx.Play("meow", g.transform.position, 1, 1.25f); j.Say(L.T("Kediye dikkat!", "Mind the cat!"), true); };
         }
         void FixedUpdate()
         {

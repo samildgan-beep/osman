@@ -60,6 +60,10 @@ namespace Hamal.Core
             float w = right.x - left.x; if (w < .16f || Mathf.Abs(left.y - right.y) > .3f || Mathf.Abs(left.z - right.z) > .34f) return false; float mid = Mathf.Clamp((left.x + right.x) / 2, -.2f, .2f);
             return Far(left, -half + mid, ext, ahead) < arm + .16f && Far(right, half + mid, ext, ahead) < arm + .16f;
         }
+        /// Saksı gibi tek parçasından tutulan eşyada o parça adamın tam önünde durur; eşya merkezi bu kadar yana kayar (+ sağ).
+        public static float Aside(ItemDef d, Quaternion hold) { return d.HasHub ? -(hold * d.Hub).x : 0; }
+        /// Yapraklar adamın yüzüne gelmez, saksı baş aşağı çevrilmez; yan yatırıp öne ya da yana uzatmak olur.
+        public static bool Allowed(ItemDef d, int pose) { if (!d.HasHub) return true; var up = GripTable.Pose(pose) * Vector3.up; return up.y > -.5f && up.z > -.5f; }
         /// Eşya merkezinin adamdan uzaklığı. Yukarıda gövdeye yaslanır; yere eğilirken (lift < 0) öne açılır.
         public static float Ahead(ItemDef d, int pose, float lift)
         {
@@ -85,8 +89,8 @@ namespace Hamal.Core
         /// İlk el side tarafında i. yeri tuttuğunda öbür elin yetişebildiği yerler, eşlemesi en iyiden kötüye.
         public static List<int> Seconds(ItemDef d, int pose, int side, int i)
         {
-            float near = Ahead(d, pose, 0); var q = GripTable.Pose(pose); var ext = CarryMath.Extents(q, d.Size); var mine = GripTable.Loaded.Spots(d.Id, pose, side); var other = GripTable.Loaded.Spots(d.Id, pose, 1 - side); var a = q * mine[i].H.Pos; var r = new List<int>(); var cost = new float[other.Length];
-            for (int j = 0; j < other.Length; j++) { var b = q * other[j].H.Pos; cost[j] = Mathf.Abs(a.y - b.y) * 2.5f + Mathf.Abs(a.z - b.z) * 2 + Mathf.Abs(a.x + b.x) + (mine[i].Kind == other[j].Kind ? 0 : .4f); if (i == 0 && j == 0 || (side == 0 ? Pair(a, b, ext, near, .18f, .5f) : Pair(b, a, ext, near, .18f, .5f))) r.Add(j); }
+            float near = Ahead(d, pose, 0); var q = GripTable.Pose(pose); var ext = CarryMath.Extents(q, d.Size); var mine = GripTable.Loaded.Spots(d.Id, pose, side); var other = GripTable.Loaded.Spots(d.Id, pose, 1 - side); var aside = new Vector3(Aside(d, q), 0, 0); var a = q * mine[i].H.Pos + aside; var r = new List<int>(); var cost = new float[other.Length];
+            for (int j = 0; j < other.Length; j++) { var b = q * other[j].H.Pos + aside; cost[j] = Mathf.Abs(a.y - b.y) * 2.5f + Mathf.Abs(a.z - b.z) * 2 + Mathf.Abs(a.x + b.x) + (mine[i].Kind == other[j].Kind ? 0 : .4f); if (i == 0 && j == 0 || (side == 0 ? Pair(a, b, ext, near, .18f, .5f) : Pair(b, a, ext, near, .18f, .5f))) r.Add(j); }
             if (r.Count == 0) { int best = 0; for (int j = 1; j < cost.Length; j++) if (cost[j] < cost[best]) best = j; r.Add(best); } r.Sort((x, y) => cost[x].CompareTo(cost[y])); return r;
         }
         static float Far(Vector3 h, float x, Vector3 ext, float ahead) { float y = Mathf.Min(0, h.y + LiftMath.Rest(ext) - 1.4f + .3f); if (h.y + LiftMath.Rest(ext) > 1.4f) y = h.y + LiftMath.Rest(ext) - 1.4f; return new Vector3(h.x - x, y, h.z + ahead - .04f).magnitude; }

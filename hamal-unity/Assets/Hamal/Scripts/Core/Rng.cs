@@ -17,9 +17,9 @@ namespace Hamal.Core
     }
 
     /// İki dilli metin: L.T("Türkçe", "English")
-    public static class L
+    public static class L // oyunun dili İngilizcedir; ayarlardan Türkçe seçilebilir
     {
-        public static bool Turkish = true;
+        public static bool Turkish;
         public static string T(string tr, string en) { return Turkish ? tr : en; }
     }
 }

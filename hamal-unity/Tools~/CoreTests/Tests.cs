@@ -18,9 +18,9 @@ static class Tests
     static int Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        if (a.Length > 0 && a[0] == "grips") { Bake(); return 0; } GripTable.Loaded = GripTable.Load(File.ReadAllBytes(GripFile));
+        if (a.Length > 0 && a[0] == "grips") { Bake(a.Skip(1).ToArray()); return 0; } GripTable.Loaded = GripTable.Load(File.ReadAllBytes(GripFile));
         if (a.Length > 1 && a[0] == "dump") { Dump(a[1]); return 0; }
-        Parallel.Invoke(Items, Buildings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
+        Parallel.Invoke(Items, Buildings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, Ways, Bargains, Sides, Pot, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
         Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1;
     }
 
@@ -45,18 +45,25 @@ static class Tests
         Console.WriteLine($"{who}: en kötü el açığı {worst * 100:F1} cm, basan ayak kare başına ortalama {slip / steps * 1000:F1} mm kayıyor");
     }
     static string GripFile => Path.Combine(Path.GetDirectoryName(Here())!, "../../Assets/Hamal/Resources/Grips.bytes");
-    static GripMesh Mesh(ItemDef d, Quaternion q, bool leaves = false)
-    {
-        var m = new GripMesh(); if (d.Art) { var a = ModelData.Load(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Here())!, "../../Assets/Hamal/Resources/Models", d.Id + ".bytes"))).Fit(d.Size); foreach (var p in a.Parts) if (leaves || !p.Cut) m.Add(p.V, p.T, q); } else foreach (var k in MeshKit.Group(ItemCatalog.Model(d), .012f).Values) m.Add(k.V, k.T, q); return m;
+    static GripMesh Mesh(ItemDef d, Quaternion q, bool leaves = false, bool hub = false)
+    {   // hub: yalnızca tutulabilen parça (saksı); ağ, o parça adamın önüne gelecek biçimde yana kaydırılır
+        var m = new GripMesh(); if (d.HasHub)
+        {
+            var move = Quaternion.Inverse(q) * new Vector3(GripRules.Aside(d, q), 0, 0); bool In(Vector3 v) { v -= d.Hub; return Mathf.Abs(v.x) <= d.HubExt.x && Mathf.Abs(v.y) <= d.HubExt.y && Mathf.Abs(v.z) <= d.HubExt.z; }
+            foreach (var p in ModelOf(d).Parts) if (leaves && !hub || !p.Cut) { var t = new List<int>(); for (int i = 0; i < p.T.Length; i += 3) if (!hub || In(p.V[p.T[i]]) && In(p.V[p.T[i + 1]]) && In(p.V[p.T[i + 2]])) t.AddRange(new[] { p.T[i], p.T[i + 1], p.T[i + 2] }); m.Add(p.V.Select(v => v + move).ToArray(), t, q); }
+        }
+        else if (d.Art) { var a = ModelData.Load(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Here())!, "../../Assets/Hamal/Resources/Models", d.Id + ".bytes"))).Fit(d.Size); foreach (var p in a.Parts) if (leaves || !p.Cut) m.Add(p.V, p.T, q); } else foreach (var k in MeshKit.Group(ItemCatalog.Model(d), .012f).Values) m.Add(k.V, k.T, q); return m;
     }
-    /// Her eşyanın 24 duruşundaki tutma yerlerini gerçek ağında arar ve oyunun okuduğu dosyaya yazar.
-    static void Bake()
+    static ModelData ModelOf(ItemDef d) => ModelData.Load(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Here())!, "../../Assets/Hamal/Resources/Models", d.Id + ".bytes"))).Fit(d.Size);
+    /// Her eşyanın 24 duruşundaki tutma yerlerini gerçek ağında arar ve oyunun okuduğu dosyaya yazar. only: yalnızca bu eşyalar yenilenir, ötekiler dosyadaki gibi kalır.
+    static void Bake(string[] only)
     {
+        var old = only.Length > 0 ? GripTable.Load(File.ReadAllBytes(GripFile)) : null; bool Skip(ItemDef d) => old != null && !only.Contains(d.Id);
         var man = Man("usta"); var table = new GripTable(); var near = ItemCatalog.All.Select(_ => new float[GripTable.Poses]).ToArray(); var log = new string[ItemCatalog.All.Count * GripTable.Poses]; var got = new GripSpot[ItemCatalog.All.Count][][]; for (int i = 0; i < got.Length; i++) got[i] = new GripSpot[GripTable.Poses * 2][];
         Parallel.For(0, log.Length, i =>
         {
-            var d = ItemCatalog.All[i / GripTable.Poses]; int pose = i % GripTable.Poses; var q = GripTable.Pose(pose); var ext = CarryMath.Extents(q, d.Size); var h = new HandHold[2]; var k = new GripKind[2]; var hard = Mesh(d, q); var grips = ItemCatalog.Handles(d).Select(v => q * v).ToArray(); GripFinder f = null!; float cost = 99;
-            void Seek(float ahead) { f = new GripFinder(hard, ext, grips, ahead); if (!f.Find(h, k, out cost)) f = new GripFinder(Mesh(d, q, true), ext, grips, ahead) { Max = .72f }; if (cost > 98 && !f.Find(h, k, out cost)) { f.Loose = true; f.Max = .95f; } if (cost > 98 && !f.Find(h, k, out cost)) for (int s = 0; s < 2; s++) h[s] = CarryMath.Hold(ext, s * 2 - 1); }
+            var d = ItemCatalog.All[i / GripTable.Poses]; int pose = i % GripTable.Poses; if (Skip(d)) { near[i / GripTable.Poses][pose] = old!.Near(d.Id, pose); for (int s = 0; s < 2; s++) got[i / GripTable.Poses][pose * 2 + s] = old.Spots(d.Id, pose, s); return; } var q = GripTable.Pose(pose); var ext = CarryMath.Extents(q, d.Size); var h = new HandHold[2]; var k = new GripKind[2]; var hard = Mesh(d, q); var held = d.HasHub ? Mesh(d, q, false, true) : hard; var aside = new Vector3(GripRules.Aside(d, q), 0, 0); var grips = ItemCatalog.Handles(d).Select(v => q * v).ToArray(); GripFinder f = null!; float cost = 99;
+            void Seek(float ahead) { f = new GripFinder(held, ext, grips, ahead); if (!f.Find(h, k, out cost)) f = new GripFinder(d.HasHub ? held : Mesh(d, q, true), ext, grips, ahead) { Max = .72f }; if (cost > 98 && !f.Find(h, k, out cost)) { f.Loose = true; f.Max = .95f; } if (cost > 98 && !f.Find(h, k, out cost)) for (int s = 0; s < 2; s++) h[s] = CarryMath.Hold(ext, s * 2 - 1); }
             // Eşya, onu tutan adamın gerçek gövdesine değene kadar yaklaştırılır
             Seek(0); float next = f.Ahead, bestA = next, bestS = 1e9f; for (int t = 0; t < 4 && cost < 98; t++)
             {
@@ -65,9 +72,9 @@ static class Tests
             if (f.Ahead != bestA) Seek(bestA);
             log[i] = cost > 98 ? $"{d.Id} {pose} YOK" : $"{d.Id} {pose} {k[0]}/{k[1]} {cost:F2} sol({h[0].Pos.x:F2},{h[0].Pos.y + LiftMath.Rest(ext):F2},{h[0].Pos.z + ext.z:F2}) sağ({h[1].Pos.x:F2},{h[1].Pos.y + LiftMath.Rest(ext):F2},{h[1].Pos.z + ext.z:F2}) uzaklık {f.Ahead - ext.z:F2} boşluk {BodyGap(man, hard, ext, h, f.Ahead, d) * 100:F1} cm";
             near[i / GripTable.Poses][pose] = f.Ahead;
-            var inv = Quaternion.Inverse(q); for (int s = 0; s < 2; s++) { var l = new List<GripSpot> { new GripSpot { H = h[s], Kind = k[s] } }; if (cost < 98) l.AddRange(f.Spots(s, 16).Where(g => (g.H.Pos - h[s].Pos).magnitude > .09f)); got[i / GripTable.Poses][pose * 2 + s] = l.Select(g => new GripSpot { H = g.H.Turn(inv, Vector3.zero), Kind = g.Kind }).ToArray(); } log[i] += $" yer {got[i / GripTable.Poses][pose * 2].Length}+{got[i / GripTable.Poses][pose * 2 + 1].Length}";
+            var inv = Quaternion.Inverse(q); for (int s = 0; s < 2; s++) { var l = new List<GripSpot> { new GripSpot { H = h[s], Kind = k[s] } }; if (cost < 98) l.AddRange(f.Spots(s, 16).Where(g => (g.H.Pos - h[s].Pos).magnitude > .09f)); got[i / GripTable.Poses][pose * 2 + s] = l.Select(g => new GripSpot { H = g.H.Turn(inv, inv * -aside), Kind = g.Kind }).ToArray(); } log[i] += $" yer {got[i / GripTable.Poses][pose * 2].Length}+{got[i / GripTable.Poses][pose * 2 + 1].Length}";
         });
-        var sh = new List<ShoulderHold>[got.Length]; Parallel.For(0, got.Length, i => sh[i] = Shoulders(ItemCatalog.All[i], got[i])); for (int i = 0; i < got.Length; i++) { table.Set(ItemCatalog.All[i].Id, got[i]); table.Set(ItemCatalog.All[i].Id, near[i], sh[i]); } using (var w = new BinaryWriter(File.Create(GripFile))) table.Write(w); foreach (var l in log) Console.WriteLine(l);
+        var sh = new List<ShoulderHold>[got.Length]; Parallel.For(0, got.Length, i => sh[i] = Skip(ItemCatalog.All[i]) ? old!.Shoulders(ItemCatalog.All[i].Id) : Shoulders(ItemCatalog.All[i], got[i])); for (int i = 0; i < got.Length; i++) { table.Set(ItemCatalog.All[i].Id, got[i]); table.Set(ItemCatalog.All[i].Id, near[i], sh[i]); } using (var w = new BinaryWriter(File.Create(GripFile))) table.Write(w); foreach (var l in log) if (l != null) Console.WriteLine(l);
     }
     /// Eşyayı tutan adamın gövdesi (kollar hariç) ile eşya arasındaki en küçük aralık. Adım atan bacağa ve başa pay bırakılır.
     static float BodyGap(HumanData man, GripMesh m, Vector3 ext, HandHold[] h, float ahead, ItemDef d)
@@ -77,7 +84,7 @@ static class Tests
         foreach (var q in man.Parts) for (int i = 0; i < q.V.Length; i += 2)
         {
             if (arm[q.Bone[i * 4]]) continue; var v = Vector3.zero; for (int j = 0; j < 4; j++) { float w = q.Weight[i * 4 + j] / 255f; if (w > 0) { int b = q.Bone[i * 4 + j]; v += (p.P[b] + p.R[b] * (q.V[i] - man.Joint[b])) * w; } }
-            if (v.y < c.y - ext.y - .03f || v.y > c.y + ext.y + .02f || Mathf.Abs(v.x) > ext.x) continue; var key = ((int)Math.Round(v.x / G), (int)Math.Round((v.y - c.y) / G)); if (!front.TryGetValue(key, out float z)) { m.Hits(new Vector3(key.Item1 * G + .0007f, key.Item2 * G + .0007f, -ext.z - .1f), Vector3.forward, ext.z * 2 + .2f, hits); front[key] = z = hits.Count > 0 ? hits[0].Key - ext.z - .1f : 99; }
+            if (v.y < c.y - ext.y - .03f || v.y > c.y + ext.y + .02f || Mathf.Abs(v.x) > ext.x + Mathf.Abs(d.Hub.y)) continue; var key = ((int)Math.Round(v.x / G), (int)Math.Round((v.y - c.y) / G)); if (!front.TryGetValue(key, out float z)) { m.Hits(new Vector3(key.Item1 * G + .0007f, key.Item2 * G + .0007f, -ext.z - .1f), Vector3.forward, ext.z * 2 + .2f, hits); front[key] = z = hits.Count > 0 ? hits[0].Key - ext.z - .1f : 99; }
             if (z < 90) gap = Mathf.Min(gap, z + ahead - v.z - (v.y < .8f ? .035f : v.y > 1.5f ? .03f : 0));
         }
         return gap > 8 ? 0 : gap;
@@ -113,7 +120,7 @@ static class Tests
     }
     /// Eşyanın tutma yerleri, eşya at noktasında ve verilen duruşta (taşıyıcı 0'da, +z'ye bakar).
     static float Ahead(ItemDef d, int pose = -1, float lift = 0) => GripRules.Ahead(d, pose < 0 ? GripTable.Nearest(Quaternion.identity) : pose, lift);
-    static HandHold[] Hold2(ItemDef d, int pose, Vector3 at) { int p = GripTable.Nearest(GripTable.Pose(pose)); if (pose == 0) p = GripTable.Nearest(Quaternion.identity); var q = pose == 0 ? Quaternion.identity : GripTable.Pose(pose); return new[] { 0, 1 }.Select(s => GripTable.Hold(d, p, s).Turn(q, at)).ToArray(); }
+    static HandHold[] Hold2(ItemDef d, int pose, Vector3 at) { int p = GripTable.Nearest(GripTable.Pose(pose)); if (pose == 0) p = GripTable.Nearest(Quaternion.identity); var q = pose == 0 ? Quaternion.identity : GripTable.Pose(pose); return new[] { 0, 1 }.Select(s => GripTable.Hold(d, p, s).Turn(q, at + new Vector3(GripRules.Aside(d, q), 0, 0))).ToArray(); }
 
     /// Her eşya × her duruş: el yüzeye yetişiyor mu, tutulan nokta gerçekten eşyada mı; başparmak doğru yöne bakıyor mu.
     /// Omuza alma: eşya yolda başın içinden geçmez, omuzda el yetişir, tavana değmez
@@ -155,7 +162,7 @@ static class Tests
     {
         var man = Man("cirak"); float worst = 0; int cnt = 0, alone = 0, firsts = 0; string at = ""; for (int k = 0; k < ItemCatalog.All.Count; k++) if (k % 4 == part) foreach (int p in new[] { 0, 1, 2, 3, 4, 5, 6, 7 }.Select(i => GripTable.Nearest(i < 4 ? Quaternion.Euler(0, i * 90, 0) : Quaternion.Euler(90, (i - 4) * 90, 0))).Distinct())
         {
-            var it = ItemCatalog.All[k]; var q = GripTable.Pose(p); var ext = CarryMath.Extents(q, it.Size); var c = new Vector3(0, LiftMath.Rest(ext), Ahead(it, p));
+            var it = ItemCatalog.All[k]; var q = GripTable.Pose(p); var ext = CarryMath.Extents(q, it.Size); var c = new Vector3(GripRules.Aside(it, q), LiftMath.Rest(ext), Ahead(it, p)); if (!GripRules.Allowed(it, p)) continue;
             for (int s = 0; s < 2; s++) { var mine = GripTable.Loaded.Spots(it.Id, p, s); for (int i = 0; i < mine.Length; i++) { firsts++; var l = GripRules.Seconds(it, p, s, i); if (l.Count == 0) alone++; Ok(l.All(j => j >= 0 && j < GripTable.Loaded.Spots(it.Id, p, 1 - s).Length), "ikinci yer sırası"); if (s == 0) foreach (int j in l) {
                 var hh = new[] { mine[i].H.Turn(q, c), GripTable.Loaded.Spots(it.Id, p, 1)[j].H.Turn(q, c) }; var pose = new BodyPose(man); for (int f = 0; f < 45; f++) pose.Step(Vector3.zero, 0, Vector3.zero, .4f, 0, hh, new Vector3(0, 1.4f, 4), _ => 0, f * .03f, .03f);
                 for (int h = 0; h < 2; h++) { string e = h == 0 ? ".L" : ".R"; float gap = (Vector3.Lerp(pose.Joint("wrist" + e), pose.Joint("finger3-1" + e), .78f) + hh[h].Palm * .026f - hh[h].Pos).magnitude; cnt++; if (gap > worst) { worst = gap; at = $"{it.Id} {p} {i}-{j}"; } Ok(gap < .09f, $"çift yetişmiyor {it.Id} duruş {p} {i}-{j}: {gap:F2}"); } } } }
@@ -267,6 +274,61 @@ static class Tests
         for (int day = 1; day < 12; day++) { var o = Company.Offers(new Save { Day = day }); Ok(o.Select(c => c.Host).Distinct().Count() == 3, "aynı gün aynı ev sahibi"); if (day == 1) Ok(o[0].Lady.Newlywed, "ilk iş yeni evli kadının evi"); }
     }
 
+    /// Çırağın yolu: kasadan her odaya duvara, dolaba değmeden iner, çıkar, girer; dönüş yolu aynıdır.
+    static void Ways()
+    {
+        int plans = 0; for (int seed = 1; seed < 90; seed++)
+        {
+            var r = new Rng(seed); var items = Enumerable.Range(0, r.Int(1, 5)).Select(_ => r.Pick(ItemCatalog.All)).ToList(); var p = BuildingPlan.Create(seed, seed % 6, r.Value, items); if (p == null) continue; plans++; var w = new Walkway(p); var from = new Vector3(p.TruckX, BuildingPlan.TruckFloor, p.TruckBack - .3f);
+            Ok(w.Steep(new Vector3(p.TruckX, .3f, p.TruckBack + 1.2f)) && !w.Steep(from) && !w.Steep(HostPath.Stand(p, 0)), "eğim"); if (p.Floor > 0) Ok(w.Steep(new Vector3(p.W / 2, .7f, (p.S0 + p.S1) / 2)), "merdiven eğimi");
+            var solid = p.Boxes.Where(x => x.Kind == Solid.World && x.Pitch == 0).ToList();
+            foreach (var g in p.Spots)
+            {
+                bool front = g.Pos.z < p.CorrZ; float deep = ItemCatalog.Get(g.Item).Size.z / 2 + .45f; var to = new Vector3(g.Pos.x, p.FloorY, g.Pos.z + (front ? deep : -deep));
+                foreach (var path in new[] { w.Path(from, to), w.Path(to, from), w.Path(new Vector3(p.SW / 2, 0, -1), to) })
+                {
+                    Ok(path.Count > 3 && path.Count < 12 + p.Floor * 4, $"tohum {seed} yol {path.Count}"); for (int i = 1; i < path.Count; i++)
+                    {
+                        Vector3 a = path[i - 1], b = path[i]; float flat = new Vector2(a.x - b.x, a.z - b.z).magnitude; Ok(Mathf.Abs(a.y - b.y) < flat * .75f + .01f, $"tohum {seed} dik yol {a} {b}"); bool level = Mathf.Abs(a.y - b.y) < .01f;
+                        for (float t = 0; t <= 1; t += .05f) { var c = Vector3.Lerp(a, b, t); foreach (var x in solid) if (Overlap(c + Vector3.up * 1.3f, new Vector3(.4f, .7f, .4f), x)) Ok(false, $"tohum {seed} çırak yolu {a}>{b} {x.M} {x.C} {x.S}"); if (level) foreach (var q in p.Decor) if (q.Solid && Mathf.Abs(q.Pos.y - c.y) < .5f) Ok(new Vector2(q.Pos.x - c.x, q.Pos.z - c.z).magnitude > .3f, "çırak yolu dekorda " + q.Model); }
+                    }
+                }
+            }
+            Ok(w.Path(from + new Vector3(0, 0, -1), from + new Vector3(0, 0, -.9f)).Count == 1, "yakın yol"); Ok(Mathf.Abs(HostPath.Stand(p, HostPath.Door).z - (p.CorrZ - Walkway.Aside)) > HostPath.Radius + .25f, "kapıda çırak ev sahibine değiyor");
+        }
+        Console.WriteLine($"çırak {plans} binada yürüdü"); Ok(Helper.Small(ItemCatalog.Get("box")) && !Helper.Small(ItemCatalog.Get("fridge")), "küçük eşya"); for (int i = 0; i < 9; i++) Ok(Helper.Squeezed(i, false).Length > 9 && Helper.Squeezed(i, true).Length > 9, "sıkışma sözü");
+    }
+
+    static void Bargains()
+    {
+        int won = 0, lost = 0; for (int seed = 0; seed < 400; seed++) foreach (float q in new[] { 1f, .8f, .3f }) foreach (int bumps in new[] { 0, 12 }) for (int way = 0; way < 8; way++)
+        {
+            int full = 40 + seed * 5; var h = new Haggle(full, q, bumps, Hostess.All[seed % 5], seed); int first = h.Offer; Ok(first < full && first >= full * .6f - 5, $"ilk teklif {first}/{full}"); Ok(h.Line.Length > 20, "pazarlık sözü");
+            for (int k = 0; k < 6; k++) { int was = h.Offer; bool open = !h.Done && !h.Last; if ((way >> k % 3 & 1) == 0) { h.Halfway(); Ok(h.Offer >= was, "orta yol düştü"); } else h.Insist(); if (!open) Ok(h.Offer == was, "bitmiş pazarlık değişti"); Ok(h.Offer >= full * .55f - 5 && h.Offer <= full, "teklif sınırı"); if (h.Offer == full) Ok(h.Done, "tam ücrette biter"); }
+            Ok(h.Done || h.Last, "pazarlık bitmiyor"); if (h.Offer == full) won++; else lost++; h.Accept(); Ok(h.Done, "kabul"); var res = new JobResult { Total = full }; Company.Agree(res, h.Offer); Ok(res.Total == h.Offer && res.Haggled == h.Offer - full, "pazarlık kasaya");
+        }
+        Ok(won > 0 && lost > 0, "pazarlık tek sonuçlu"); Console.WriteLine($"pazarlık: {won} tam ücret, {lost} indirim");
+        foreach (var h in Hostess.All) foreach (Talk t in Enum.GetValues(typeof(Talk))) { var tr = h.Lines[(int)t]; var en = h.LinesEn[(int)t]; Ok(tr.All(x => x.Length > 3) && en.All(x => x.Length > 3 && !x.Any(ch => "çğıöşüÇĞİÖŞÜ".Contains(ch))), h.Id + " İngilizce " + t); if (t == Talk.Scratch) Ok(en.Distinct().Count() >= 4, "çizik tepkisi az"); }
+        Ok(DamageRules.Look(1) == 0 && DamageRules.Look(.8f) == 1 && DamageRules.Look(.2f) == 2 && !DamageRules.WallHit(1, 50) && DamageRules.WallHit(2, 50), "çizik"); var old = new Save { Version = 1, Language = 0 }; old.Repair(); Ok(old.Language == -1 && old.Version == 2, "dil geçişi"); old.Language = 0; old.Repair(); Ok(old.Language == 0, "Türkçe seçimi kalır");
+    }
+
+    /// Yan kamera: açık yerde yandan bakar, duvar varsa boş yöne geçer, asla duvarın içine girmez.
+    static void Sides()
+    {
+        for (int yaw = 0; yaw < 360; yaw += 15) for (int s = 0; s < 2; s++)
+        {
+            var at = new Vector3(1, .8f, 2); var q = Quaternion.Euler(0, yaw, 0); var d = Quaternion.Inverse(q) * (SideView.Eye(at, yaw, s, false, (a, b, c) => c) - at); Ok(d.x * (s * 2 - 1) > .8f && Mathf.Abs(d.z) < .6f && d.y > 0, "yan görüş " + d);
+            for (float wall = .2f; wall < 1.4f; wall += .3f) { var n = q * new Vector3(s * 2 - 1, 0, 0); var e = SideView.Eye(at, yaw, s, false, (a, b, c) => { float k = Vector3.Dot(b, n); return k < .01f ? c : Mathf.Min(c, (wall - Vector3.Dot(a - at, n)) / k); }) - at; Ok(Vector3.Dot(e, n) < Mathf.Max(wall, .3f), "kamera duvarda"); }
+        }
+    }
+
+    /// Saksının izinli duruşlarında bütün tutma yerleri saksının kendisindedir, yapraklarda değil.
+    static void Pot()
+    {
+        var d = ItemCatalog.Get("plant"); Ok(d.HasHub, "saksı tanımı"); int spots = 0, poses = 0; for (int pose = 0; pose < 24; pose++) { if (!GripRules.Allowed(d, pose)) continue; poses++; for (int s = 0; s < 2; s++) { var l = GripTable.Loaded.Spots(d.Id, pose, s); Ok(l.Length > 0, "saksıda tutma yeri yok " + pose); foreach (var g in l) { spots++; var o = g.H.Pos - d.Hub; Ok(Mathf.Abs(o.x) < d.HubExt.x + .03f && Mathf.Abs(o.y) < d.HubExt.y + .03f && Mathf.Abs(o.z) < d.HubExt.z + .03f, $"yapraktan tutuyor {pose} {o}"); } } }
+        Ok(poses >= 8, "saksı duruşu az"); Console.WriteLine($"saksı: {poses} duruş, {spots} tutma yeri");
+    }
+
     /// Ev sahibinin köşeleri ve oda arası yolu duvardan, dolaptan, eşya yerlerinden geçmez.
     static void Hosts(int from)
     {
@@ -274,7 +336,8 @@ static class Tests
         {
             var r = new Rng(seed); var items = Enumerable.Range(0, r.Int(1, 5)).Select(_ => r.Pick(ItemCatalog.All)).ToList(); var p = BuildingPlan.Create(seed, seed % 6, r.Value, items); if (p == null) continue; plans++; var s = new Vector3(HostPath.Radius * 2, 1.4f, HostPath.Radius * 2);
             void At(Vector3 f, string w) { var c = f + Vector3.up * .9f; foreach (var b in p.Boxes) if (b.Kind == Solid.World && b.Pitch == 0) Ok(!Overlap(c, s, b), $"tohum {seed} ev sahibi {w}: {b.M} {b.C} {b.S}"); foreach (var q in p.Spots) Ok(!Overlap(new Vector3(c.x, q.Pos.y, c.z), new Vector3(s.x, 9, s.z), new Box(q.Pos, ItemCatalog.Get(q.Item).Size, 0, Color.white)), $"tohum {seed} ev sahibi {q.Item} yerinde"); foreach (var q in p.Decor) if (q.Solid && Mathf.Abs(q.Pos.y - f.y) < .5f) Ok(new Vector2(q.Pos.x - f.x, q.Pos.z - f.z).magnitude > .5f, "ev sahibi dekorda " + q.Model); }
-            for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) { var path = HostPath.Route(p, a, b); for (int i = 1; i < path.Count; i++) for (float t = 0; t <= 1; t += .1f) At(Vector3.Lerp(path[i - 1], path[i], t), $"{a}>{b}"); }
+            for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++) { var path = HostPath.Route(p, a, b); for (int i = 1; i < path.Count; i++) for (float t = 0; t <= 1; t += .1f) { var v = Vector3.Lerp(path[i - 1], path[i], t); Ok(v.x > p.Ax0 + .2f && HostPath.InFlat(p, v), "ev sahibi daireden çıktı"); At(v, $"{a}>{b}"); } }
+            for (int a = 0; a < 3; a++) Ok(HostPath.RoomAt(p, HostPath.Stand(p, a)) == a, "ev sahibinin odası " + a); Ok(HostPath.RoomAt(p, HostPath.Stand(p, HostPath.Door)) == -1 && HostPath.AtHome(p, new Vector3(p.SW - .5f, p.FloorY, p.CorrZ)) && !HostPath.AtHome(p, new Vector3(p.SW / 2, 0, -3)), "kapıda bekleme");
             foreach (var q in p.Decor) if (q.Solid) foreach (var o in p.Spots) Ok(!Overlap(q.Pos + Vector3.up * .4f, new Vector3(.7f, .8f, .7f), new Box(o.Pos, ItemCatalog.Get(o.Item).Size, 0, Color.white)) , $"tohum {seed} dekor {q.Model} {o.Item} yerinde");
         }
         Console.WriteLine($"ev sahibi {plans} dairede gezdi");
@@ -353,14 +416,14 @@ static class Tests
             var o = Company.Offers(s); Ok(o.Count == 3, $"gün {day}: {o.Count} teklif"); if (o.Count == 0) break;
             var again = Company.Offers(s); Ok(again[0].Seed == o[0].Seed && again[0].Pay == o[0].Pay, "teklif tekrarlanabilir değil");
             foreach (var x in o) foreach (var i in x.Items) { Ok(Company.CanLift(s, i), "kaldırılamaz eşya " + i.Id); seen.Add(i.Id); }
-            var c = o[day % o.Count]; var res = Company.Settle(c, c.Items.Select(_ => .9f).ToList(), c.ParTime * .9f, 10);
+            var c = o[day % o.Count]; var res = Company.Settle(c, c.Items.Select(_ => .9f).ToList(), c.ParTime * .9f);
             Ok(res.Stars == 3 && res.Total > 0, "sonuç"); Company.Apply(s, res);
             foreach (Up u in Enum.GetValues(typeof(Up))) if (Company.Buy(s, u)) bought++;
             Ok(s.Money >= 0, "eksi para");
         }
         Console.WriteLine($"60 gün: ün {s.Rep}, para {s.Money}, {bought} geliştirme, {seen.Count}/{ItemCatalog.All.Count} eşya görüldü");
         Ok(seen.Count == ItemCatalog.All.Count, "hiç gelmeyen eşya: " + string.Join(",", ItemCatalog.All.Where(d => !seen.Contains(d.Id)).Select(d => d.Id)));
-        var k = Company.Offers(new Save())[0]; Ok(Company.Settle(k, new List<float>(), 10, 0).Total == 0, "teslimatsız para");
+        var k = Company.Offers(new Save())[0]; Ok(Company.Settle(k, new List<float>(), 10).Total == 0, "teslimatsız para");
         var broken = new Save { Levels = null, Money = -5 }; broken.Repair(); Ok(broken.Levels.Length == 8 && broken.Money == 0, "kayıt onarımı");
     }
 
@@ -442,7 +505,8 @@ static class Tests
         foreach (var who in new[] { "usta", "cirak" }) { var fwd = new Vector3(0, 1.6f, 5); Human(who, who, h => Run(h, default, null, 0, 40, fwd)); Human(who + "-yuru", who, h => Run(h, new Vector3(0, 0, 1.4f), null, 0, 71, fwd)); }
         foreach (var who in women) Human(who, who, h => Run(h, default, null, 0, 40, new Vector3(0, 1.5f, 5)));
         string carry = ""; foreach (var (id, who, lift, load) in new[] { ("washer", "usta", 0f, .9f), ("sofa", "cirak", 0f, .7f), ("box", "cirak", 0f, .2f), ("wardrobe", "usta", 0f, .9f), ("nightstand", "usta", -.55f, .3f), ("books", "usta", -.86f, .3f) }) { var e = ItemCatalog.Get(id).Size / 2; float y = LiftMath.Rest(e) + lift, z = Ahead(ItemCatalog.Get(id), -1, lift); var pos = new Vector3(0, y, z); Human("tasi-" + id, who, h => Run(h, new Vector3(0, 0, .8f), Hold(id, pos, Quaternion.identity), load, 55, new Vector3(.4f, 1.3f, 4)), load); carry += $"{(carry == "" ? "" : ",")}\"{id}\":[{y},{z}]"; }
-        void Held(string label, ItemDef it, int k, float lift) { var q = k < 0 ? Quaternion.identity : GripTable.Pose(k); var e = CarryMath.Extents(q, it.Size); float y = LiftMath.Rest(e) + lift; var pos = new Vector3(0, y, Ahead(it, k, lift)); Human("tasi-" + label, "usta", h => Run(h, default, Hold(it.Id, pos, q), .4f, 60, new Vector3(0, 1.4f, 4)), .3f); carry += $",\"{label}\":[{y},{pos.z},{q.x},{q.y},{q.z},{q.w},\"{it.Id}\"]"; }
+        void Held(string label, ItemDef it, int k, float lift) { var q = k < 0 ? Quaternion.identity : GripTable.Pose(k); var e = CarryMath.Extents(q, it.Size); float y = LiftMath.Rest(e) + lift; var pos = new Vector3(GripRules.Aside(it, q), y, Ahead(it, k, lift)); Human("tasi-" + label, "usta", h => Run(h, default, Hold(it.Id, pos, q), .4f, 60, new Vector3(0, 1.4f, 4)), .3f); carry += $",\"{label}\":[{y},{pos.z},{q.x},{q.y},{q.z},{q.w},\"{it.Id}\",{pos.x}]"; }
+        for (int k = 0; k < GripTable.Poses; k++) if (GripRules.Allowed(ItemCatalog.Get("plant"), k)) Held("saksi" + k, ItemCatalog.Get("plant"), k, 0);
         for (int k = 0; k <= 5; k++)
         {
             var it = ItemCatalog.Get("washer"); float u = Mathf.Max(0, k - 1) / 4f; var e = it.Size / 2; var lie = new BodyPose(HumanData.Load(File.ReadAllBytes(Path.Combine(res, "usta.bytes")))); var f = BackCarry.At(u, e, it.Mass, lie.HipY, 0); var q = Quaternion.Euler(f.Tilt, 0, 0); if (k == 0) { f.Crouch = f.Lean = 0; }

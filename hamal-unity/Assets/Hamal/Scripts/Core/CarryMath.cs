@@ -75,6 +75,9 @@ namespace Hamal.Core
         /// Dik durması gereken eşyanın yatırıldığında saniyelik kaybı.
         public static float Tilt(ItemDef d, float upDot, float dt) { return d.KeepUpright && upDot < .55f ? (.55f - upDot) * .06f * dt : 0; }
         public static bool Shatters(ItemDef d, float loss, float condition) { return d.Fragile >= .8f && (condition < .25f || loss > .45f); }
-        public static int WallCost(float speed, float mass) { return speed < 1.3f || mass < 8 ? 0 : Mathf.Clamp(Mathf.RoundToInt((speed - 1f) * mass * .22f), 2, 60); }
+        /// Eşya göze nasıl görünür: 0 sağlam, 1 çizik, 2 çok hasarlı
+        public static int Look(float condition) { return condition > .95f ? 0 : condition > .55f ? 1 : 2; }
+        /// Duvarda iz bırakan sert çarpma (para kesilmez; ev sahibi pazarlıkta hatırlar)
+        public static bool WallHit(float speed, float mass) { return speed >= 1.3f && mass >= 8; }
     }
 }

@@ -21,7 +21,7 @@ Nakliyeci olduğun bir fizik oyunu: eşyayı kamyonetten iki elinle alır, dar a
 | Eşyayla dönme | Fare yalnızca kamerayı çevirir; adam W ile ilerlerken baktığın yöne döner |
 | Omzuna ya da sırtına al | B (koli, sandalye, tabure, komodin, mikrodalga omza; çamaşır makinesi sırta); bırakmak için E |
 | Başını uzat (birinci şahıs) | Sol Alt + fare |
-| Çırağı çağır | F |
+| Çırağı çağır | F (elinde eşya varsa önce onu yerine koyar; ikinci F: olduğu yere bırakıp gelir) |
 | Usta ile çırak arasında geç | Tab (eşyayı ikiniz tutarken de olur) |
 | Yerdeki eşyayı it | Elin boşken eşyaya doğru yürümeyi sürdür |
 | Birinci / üçüncü şahıs | V |
@@ -35,20 +35,23 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 
 - **Gerçek taşıma:** her el eşyaya ayrı kuvvet uygular. Ağır eşya sarkar, sürünür, elden kayar; dayanıklılık yüke göre tükenir. Çırak öbür uçtan tutunca yük bölünür.
 - **Tutma noktaları:** her eşyanın 24 duruşu için elin gerçekten kavrayabileceği kenar, alt yüz ve kulplar modelden önceden bulunur (`Resources/Grips.bytes`).
-- **Tutma yerini seç:** bakılan eşyada tutulabilecek yerler nokta olarak görünür. Sağdaki yeri sağ el, soldakini sol el tutar; ikinci el için yalnızca yetişilen yerler kalır. Düz, çıkıntısız yüzeyden tutulmaz.
-- **Yol tarifi:** çırak (ya da çırağı yönetirken usta) eşya takılacaksa "az sağa", "az geri" diye seslenir.
+- **Tutma yerini seç:** bakılan eşyada tutulabilecek yerler nokta olarak görünür. Sağdaki yeri sağ el, soldakini sol el tutar; ikinci el için yalnızca yetişilen yerler kalır. Düz, çıkıntısız yüzeyden tutulmaz. İkinci el seçilirken adamın yanından bakan küçük bir görüntü elin tam nereyi kavrayacağını gösterir.
+- **Saksı:** yalnızca saksı kısmından tutulur, yapraklarından tutulmaz; dalların yüze geldiği ve baş aşağı duruşlar atlanır.
+- **Yol tarifi:** çırak (ya da çırağı yönetirken usta) eşya takılacaksa "az sağa", "az geri" diye seslenir. Duvara sıkıştırılırsa kızar.
+- **Çalışkan çırak:** sen ağır eşyayla uğraşırken küçük eşyaları kendisi yerine taşır.
 - **Kolay teslim:** eşyayı yeşil yerin yaklaşık bir metre yakınına bırakmak yeter; yönü ne olursa olsun kendisi yerleşir.
 - **Ek görevler:** 2. günden sonra ev sahibi evdeki bir eşyayı başka odaya taşımanı ister, ayrıca öder.
 - **Bölüm seç (deneme):** ana menüde 12 bölümün hepsi açıktır; burada oynamak kaydı değiştirmez.
 - **Denge:** taşıyan kişi eşya ağırlaştıkça sırtını geriye yaslar; sırtta taşırken öne eğilir.
 - **Bel ağrısı:** ağır yük taşırken beli ağrır ve yavaşlar; eli boşken ağrımaz, kalan ağrı çabuk geçer. Dinlenmeden de gidilebilir.
-- **Ev sahipleri:** her işte beş kadından biri evdedir (ikisi yeni evli); karşılar, yer gösterir, hasara tepki verir.
+- **Ev sahipleri:** her işte beş kadından biri evdedir (ikisi yeni evli); daire kapısının içinde bekler, sen evdeyken yanından ayrılmaz, daireden çıkmaz; çizik ve çok hasarlı eşyaya ayrı ayrı söylenir.
+- **Pazarlık:** iş bitince "binayı da mahvettin" deyip ücreti kırmaya çalışır: kabul et, orta yolu bul ya da diret. Duvara çarpmanın ayrıca cezası yoktur, yalnızca pazarlığı zorlaştırır.
 - **Hasar:** sert düşen koli gerçekten ezilir; temas uyarısı değen tarafı ve ne yapılacağını yazar.
 - **Her işte yeni bina:** kat, daire planı, merdiven ve eşya listesi üretilir; her eşyanın o binadan geçtiği önceden denetlenir.
-- **Şirket:** iş teklifleri, depozito, hasar kesintisi, ün, 8 dalda geliştirme.
+- **Şirket:** iş teklifleri, eşya hasarı kesintisi, ün, 8 dalda geliştirme.
 - **Zorluklar:** gece, yağmur, acele iş, kedi, elektrik kesintisi, evden taşıma.
 - **İnsanlar:** iskeletli hazır model; eller tuttuğu yüzeye, ayaklar basamağa uzanır; göz kırpma ve zorlanma ifadesi var.
-- Türkçe ve İngilizce, otomatik kayıt.
+- Oyun dili İngilizcedir; ayarlardan Türkçe seçilebilir. Otomatik kayıt.
 
 ## Unity açmadan denetim
 
@@ -59,6 +62,11 @@ Tutma noktalarını yeniden bulmak (eşya modeli değişince):
 
 ```bash
 cd "Tools~/CoreTests" && dotnet run -- grips
+```
+Yalnızca bir eşya için (ötekiler olduğu gibi kalır):
+
+```bash
+cd "Tools~/CoreTests" && dotnet run -- grips plant
 ```
 ```bash
 python3 "Tools~/ShaderCheck/check.py" "<Unity>/Editor/Data/CGIncludes"

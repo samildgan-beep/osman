@@ -31,16 +31,16 @@ namespace Hamal
             var p = c.GetContact(0); float speed = Mathf.Abs(Vector3.Dot(c.relativeVelocity, p.normal)); if (speed < .25f) return;
             var prop = c.collider.GetComponentInParent<Prop>(); if (prop) { prop.Hit(speed); if (prop.Soft) return; }
             Sfx.Play(Def.Room == Room.Kitchen || Def.Room == Room.Bath ? "clang" : "thud", p.point, Mathf.Clamp01(speed / 3), Mathf.Lerp(1.25f, .7f, Def.Mass / 100));
-            float loss = Mathf.Min(Condition, DamageRules.Hit(Def, speed, Mathf.Abs(Vector3.Dot(transform.forward, p.normal)), job.Save.Softness)); int cost = 0;
+            float loss = Mathf.Min(Condition, DamageRules.Hit(Def, speed, Mathf.Abs(Vector3.Dot(transform.forward, p.normal)), job.Save.Softness)); bool wall = false;
             Hurt(loss, p.point, true); if (loss > .004f) Crush(p.point, p.normal, loss);
-            if (c.collider.gameObject.layer == Layers.World && Mathf.Abs(p.normal.y) < .5f) { cost = DamageRules.WallCost(speed, Def.Mass); if (cost > 0) { job.BuildingDamage(cost, p.point); Fx.Scuff(p.point, p.normal, job.transform); } }
-            if (c.collider.gameObject.layer == Layers.World) job.Touched(this, p.point, p.normal, loss, cost);
+            if (c.collider.gameObject.layer == Layers.World && Mathf.Abs(p.normal.y) < .5f) { wall = DamageRules.WallHit(speed, Def.Mass); if (wall) { job.Bumps++; Fx.Scuff(p.point, p.normal, job.transform); } }
+            if (c.collider.gameObject.layer == Layers.World) job.Touched(this, p.point, p.normal, loss, wall);
         }
 
         void OnCollisionStay(Collision c)
         {
             if (Carriers == 0 || Time.time < scrape || c.relativeVelocity.magnitude < .3f) return; var p = c.GetContact(0);
-            scrape = Time.time + .34f; Sfx.Play("scrape", p.point, .18f, Random.Range(.8f, 1.1f)); if (c.collider.gameObject.layer == Layers.World) job.Touched(this, p.point, p.normal, 0, 0);
+            scrape = Time.time + .34f; Sfx.Play("scrape", p.point, .18f, Random.Range(.8f, 1.1f)); if (c.collider.gameObject.layer == Layers.World) job.Touched(this, p.point, p.normal, 0, false);
         }
 
         /// Darbe yerinde ağı ezer. Karton çok, ahşap ve metal az çöker; kumaş eski hâline döner.

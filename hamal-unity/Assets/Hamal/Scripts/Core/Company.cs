@@ -8,7 +8,7 @@ namespace Hamal.Core
 
     public sealed class Contract
     {
-        public int Seed, Floor, Pay, Deposit, Day;
+        public int Seed, Floor, Pay, Day;
         public float Tight, ParTime;
         public Mod Mods;
         public string Address; public int Host;
@@ -34,7 +34,7 @@ namespace Hamal.Core
     /// Kaydedilen şirket durumu (JsonUtility ile yazılır).
     [Serializable] public sealed class Save
     {
-        public int Version = 1, Money = 250, Xp, Day = 1, Seed = 20261, Jobs, Tips;
+        public int Version = 2, Money = 250, Xp, Day = 1, Seed = 20261, Jobs, Tips;
         public int[] Levels = new int[8];
         public bool TutorialDone, InvertY, LeftHanded;
         public int Language = -1;
@@ -58,6 +58,7 @@ namespace Hamal.Core
         /// Bozuk veya eski kayıtları güvenli hâle getirir.
         public void Repair()
         {
+            if (Version < 2) { Version = 2; Language = -1; } // oyun İngilizceye geçti; isteyen ayarlardan Türkçe seçer
             var l = new int[8];
             for (int i = 0; i < 8; i++) l[i] = Levels != null && i < Levels.Length ? Mathf.Clamp(Levels[i], 0, Company.Upgrades[i].Max) : 0;
             Levels = l; Money = Mathf.Max(0, Money); Xp = Mathf.Max(0, Xp); Day = Mathf.Max(1, Day);
@@ -67,7 +68,7 @@ namespace Hamal.Core
 
     public sealed class JobResult
     {
-        public int Extra, Base, TimeBonus, CareBonus, DamageCost, BuildingCost, Total, Xp, Stars;
+        public int Extra, Base, TimeBonus, CareBonus, DamageCost, Haggled, Total, Xp, Stars;
         public float Seconds, Condition; public int Delivered, Count;
     }
 
@@ -149,28 +150,29 @@ namespace Hamal.Core
             float pay = 40, t = 45;
             foreach (var d in c.Items) { pay += d.Pay * (1 + .16f * c.Floor); t += 55 + c.Floor * 26 + d.Mass * .5f; }
             foreach (Mod m in new[] { Mod.Night, Mod.Rain, Mod.Rush, Mod.Cat, Mod.Blackout }) if (c.Has(m)) pay *= 1.15f;
-            c.Pay = Mathf.RoundToInt(pay / 5) * 5; c.ParTime = c.Has(Mod.Rush) ? t * .7f : t; c.Deposit = c.Pay / 2;
+            c.Pay = Mathf.RoundToInt(pay / 5) * 5; c.ParTime = c.Has(Mod.Rush) ? t * .7f : t;
             return c.Plan() != null ? c : null;
         }
 
         /// conditions: teslim edilen her eşyanın sağlamlığı (0..1).
-        public static JobResult Settle(Contract c, IList<float> conditions, float seconds, int buildingCost, int extra = 0)
+        public static JobResult Settle(Contract c, IList<float> conditions, float seconds, int extra = 0)
         {
             var r = new JobResult { Extra = extra, Delivered = conditions.Count, Count = c.Items.Count, Seconds = seconds };
             float sum = 0; foreach (float q in conditions) sum += Mathf.Clamp01(q);
             r.Condition = conditions.Count == 0 ? 0 : sum / conditions.Count;
             r.Base = Mathf.RoundToInt(c.Pay * (float)r.Delivered / r.Count);
             r.DamageCost = Mathf.RoundToInt(r.Base * (1 - r.Condition) * .9f);
-            r.BuildingCost = Mathf.Min(buildingCost, c.Deposit);
             bool all = r.Delivered == r.Count;
             if (all && seconds < c.ParTime) r.TimeBonus = Mathf.RoundToInt(c.Pay * .25f * (1 - .5f * seconds / c.ParTime));
-            if (all && r.Condition > .95f && buildingCost == 0) r.CareBonus = Mathf.RoundToInt(c.Pay * .2f);
-            r.Total = Mathf.Max(0, r.Extra + r.Base + r.TimeBonus + r.CareBonus - r.DamageCost - r.BuildingCost);
-            r.Stars = !all ? 0 : 1 + (r.Condition > .85f && buildingCost < c.Pay * .15f ? 1 : 0) + (seconds < c.ParTime ? 1 : 0);
+            if (all && r.Condition > .95f) r.CareBonus = Mathf.RoundToInt(c.Pay * .2f);
+            r.Total = Mathf.Max(0, r.Extra + r.Base + r.TimeBonus + r.CareBonus - r.DamageCost);
+            r.Stars = !all ? 0 : 1 + (r.Condition > .85f ? 1 : 0) + (seconds < c.ParTime ? 1 : 0);
             r.Xp = r.Delivered * 18 + r.Stars * 22 + c.Floor * r.Delivered * 5;
             return r;
         }
 
+        /// Pazarlıkta anlaşılan ücret kazanca yazılır.
+        public static void Agree(JobResult r, int offer) { r.Haggled = offer - r.Total; r.Total = offer; }
         public static void Apply(Save s, JobResult r) { s.Money += r.Total; s.Xp += r.Xp; s.Day++; s.Jobs++; }
     }
 }

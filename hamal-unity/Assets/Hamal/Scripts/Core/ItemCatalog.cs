@@ -17,6 +17,9 @@ namespace Hamal.Core
         public Room Room;
         public bool Art;            // hazır, dokulu modeli var (Resources/Models/<Id>)
         public int Pay, MinRep;
+        /// Yalnızca bu parçasından tutulur (saksı): parçanın merkezi ve yarı boyu. Hub boşsa her yerinden tutulabilir.
+        public Vector3 Hub, HubExt; public bool HasHub { get { return HubExt.x > 0; } }
+        public ItemDef Only(Vector3 hub, Vector3 ext) { Hub = hub; HubExt = ext; return this; }
         public string Name { get { return L.T(Tr, En); } }
         /// Bu ağırlık başlangıç gücüyle tek kişiye fazla.
         public bool Team { get { return Mass > 42f; } }
@@ -30,7 +33,7 @@ namespace Hamal.Core
             D("books", "Kitap kolisi", "Box of books", .48f,.36f,.36f, 24, .05f, Room.Bedroom, 80, 0),
             D("chair", "Sandalye", "Chair", .434f,.973f,.576f, 6, .15f, Room.Kitchen, 45, 0, art: true),
             D("nightstand", "Komodin", "Nightstand", .55f,.551f,.45f, 17, .2f, Room.Bedroom, 70, 0, art: true),
-            D("plant", "Salon bitkisi", "House plant", .587f,1.336f,.634f, 34, .5f, Room.Living, 85, 0, up: true, art: true),
+            D("plant", "Salon bitkisi", "House plant", .587f,1.336f,.634f, 34, .5f, Room.Living, 85, 0, up: true, art: true).Only(new Vector3(-.0445f, -.4025f, .0465f), new Vector3(.2335f, .2665f, .2335f)),
             D("vase", "Seramik vazo", "Ceramic vase", .265f,.52f,.264f, 5, .95f, Room.Living, 95, 0, art: true),
             D("pouf", "Puf", "Pouf", .885f,.624f,.621f, 9, 0f, Room.Living, 60, 0, art: true),
             D("stool", "Bar taburesi", "Bar stool", .461f,1.023f,.471f, 7, .05f, Room.Kitchen, 50, 0, art: true),
