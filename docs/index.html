@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vaaz Okuyucu</title>
+<meta name="description" content="Türkçe ve Arapça vaaz metinlerini erkek sesiyle okur.">
+<meta name="theme-color" content="#f5fbf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Vaaz Okuyucu">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main id="liste">
+  <header><h1>Vaazlarım</h1></header>
+  <ul id="vaazlar"></ul>
+  <p id="bos" hidden>Henüz vaaz yok.<br>Aşağıdan bir Word dosyası seçin ya da metni yapıştırın.</p>
+  <footer class="ikili">
+    <label class="dugme ana">Dosya seç<input id="dosya" type="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"></label>
+    <button class="dugme" id="yapistir">Metin yapıştır</button>
+  </footer>
+</main>
+
+<main id="metin" hidden>
+  <header><button class="geri" aria-label="Geri"></button><h1>Metin yapıştır</h1></header>
+  <textarea id="alan" aria-label="Vaaz metni" placeholder="Vaaz metnini buraya yapıştırın"></textarea>
+  <p id="ozet" aria-live="polite">&nbsp;</p>
+  <footer><button class="dugme ana" id="kaydet" disabled>Kaydet</button></footer>
+</main>
+
+<main id="oynatici" hidden>
+  <header><button class="geri" aria-label="Geri"></button><h1 id="baslik"></h1></header>
+  <p id="sure"></p>
+  <nav id="sayfalar" aria-label="Sayfalar"></nav>
+  <section id="govde" tabindex="-1"></section>
+  <div id="ilerleme"><i></i></div>
+  <p id="durum" role="status"></p>
+  <div id="hizlar" role="group" aria-label="Hız"></div>
+  <div id="kontroller">
+    <button id="onceki" aria-label="Önceki sayfa"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5.6v12.8a.6.6 0 0 1-.95.5L9.4 12.5a.6.6 0 0 1 0-1l8.65-6.4a.6.6 0 0 1 .95.5z"/></svg></button>
+    <button id="oynat" aria-label="Oynat"><svg viewBox="0 0 24 24"><path class="p-oynat" d="M8 5.1v13.8a.7.7 0 0 0 1.07.6l10.8-6.9a.7.7 0 0 0 0-1.2L9.07 4.5A.7.7 0 0 0 8 5.1z"/><path class="p-dur" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg><span class="donen"></span></button>
+    <button id="sonraki" aria-label="Sonraki sayfa"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM5 5.6v12.8a.6.6 0 0 0 .95.5l8.65-6.4a.6.6 0 0 0 0-1L5.95 5.1a.6.6 0 0 0-.95.5z"/></svg></button>
+  </div>
+</main>
+
+<dialog id="sil"><h2>Vaaz silinsin mi?</h2><p></p><form method="dialog"><button value="">Vazgeç</button><button value="evet">Sil</button></form></dialog>
+<div id="bildirim" role="alert" hidden></div>
+<script src="metin.js"></script>
+<script type="module" src="uygulama.js"></script>
+</body>
+</html>

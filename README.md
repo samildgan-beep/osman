@@ -10,6 +10,14 @@ iOS ve Android uygulaması.
 - Arka planda ve kilit ekranında çalma, kaldığı yeri hatırlama
 - İnternetsiz çalışır; metinler telefondan çıkmaz
 
+## Web sitesi
+
+`docs/` klasörü, aynı işi tarayıcıda yapan sitedir. GitHub Pages ile yayınlanır:
+Settings > Pages > Deploy from a branch > `claude/zealous-rubin-qv3xnn`, `/docs`.
+
+Ses modeli ilk çalmada Hugging Face'ten indirilip tarayıcıda saklanır; vaaz
+metinleri cihazdan çıkmaz. `lib/text/` değişirse `tool/web_derle.sh` çalıştırın.
+
 ## Derleme
 
 ```sh

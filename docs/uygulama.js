@@ -1,0 +1,539 @@
+const $ = (id) => document.getElementById(id);
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+const RATE = 44100;
+const VOICE_VERSION = 'm2-1';
+const MAX_JOIN_SECONDS = 600;
+
+// ------------------------------------------------------------------- kayıtlar
+
+const db = await new Promise((ok, fail) => {
+  const r = indexedDB.open('vaaz-okuyucu', 1);
+  r.onupgradeneeded = () => {
+    r.result.createObjectStore('vaaz', { keyPath: 'id' });
+    r.result.createObjectStore('ses'); // anahtar: [vaaz kimliği, parça sırası]
+  };
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => fail(r.error);
+});
+const request = (store, mode, fn) => new Promise((ok, fail) => {
+  const t = db.transaction(store, mode);
+  const r = fn(t.objectStore(store));
+  t.oncomplete = () => ok(r?.result);
+  t.onerror = t.onabort = () => fail(t.error);
+});
+const saveSermon = (s) => request('vaaz', 'readwrite', (o) => o.put(s));
+const audioRange = (id) => IDBKeyRange.bound([id], [id, []]);
+
+function setting(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+function setSetting(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* gizli gezinti */ }
+}
+
+// --------------------------------------------------------------------- biçim
+
+function minutes(sec) {
+  if (sec < 60) return "1 dk'dan az";
+  const m = Math.round(sec / 60);
+  return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa${m % 60 ? ` ${m % 60} dk` : ''}`;
+}
+let toastTimer;
+function toast(text) {
+  $('bildirim').textContent = text;
+  $('bildirim').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($('bildirim').hidden = true), 5000);
+}
+
+// ---------------------------------------------------------------- seslendirme
+
+let worker;
+let nextId = 0;
+const waiting = new Map();
+let voiceState = ''; // '', 'download', 'loading', 'ready'
+let voicePercent = 0;
+
+function synthesize(segments) {
+  if (!worker) {
+    worker = new Worker('ses-worker.js', { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      if (data.type === 'audio' || data.type === 'error') {
+        const w = waiting.get(data.id);
+        waiting.delete(data.id);
+        data.type === 'audio' ? w?.ok(data.pcm) : w?.fail(new Error(data.message));
+        return;
+      }
+      voiceState = data.type;
+      voicePercent = data.percent ?? 0;
+      if (data.type === 'ready') setSetting('ses-hazir', true);
+      renderStatus();
+    };
+    worker.onerror = (e) => {
+      for (const w of waiting.values()) w.fail(new Error(e.message || 'ses motoru açılamadı'));
+      waiting.clear();
+      worker.terminate();
+      worker = undefined;
+    };
+  }
+  return new Promise((ok, fail) => {
+    const id = nextId++;
+    waiting.set(id, { ok, fail });
+    worker.postMessage({ id, segments });
+  });
+}
+
+function wavHeader(bytes) {
+  const v = new DataView(new ArrayBuffer(44));
+  const tag = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  tag(0, 'RIFF'); v.setUint32(4, 36 + bytes, true); tag(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  tag(36, 'data'); v.setUint32(40, bytes, true);
+  return v.buffer;
+}
+const silence = URL.createObjectURL(new Blob([wavHeader(RATE * 2), new Uint8Array(RATE * 2)], { type: 'audio/wav' }));
+
+// ------------------------------------------------------------------- oynatıcı
+
+const audio = new Audio();
+audio.preload = 'auto';
+try { navigator.audioSession.type = 'playback'; } catch { /* desteklenmiyor */ }
+
+let sermon = null;
+let pages = []; // metin.js çözümlemesi
+let parts = []; // {page, paragraph, segments}
+let clips = []; // hazır sesler: Blob (PCM)
+let current = 0;
+let want = false; // kullanıcı çalmasını istiyor
+let finished = false;
+let error = '';
+let speed = setting('hiz', 1);
+let track = null; // çalan dosya: {from, to, url, starts[]}
+let run = 0; // başka vaaz açılınca eski hazırlığı durdurur
+let preparing = false;
+let restart = false; // hazırlığa yeni konumdan devam et
+
+const seconds = (blob) => blob.size / 2 / RATE;
+
+async function openSermon(s) {
+  if (sermon?.id !== s.id) {
+    const id = ++run;
+    stopAudio();
+    sermon = s;
+    pages = JSON.parse(vaazAnalyze(JSON.stringify(s.pages)));
+    parts = pages.flatMap((p, page) => p.paragraphs.flatMap((q, paragraph) =>
+      q.parts.map((segments) => ({ page, paragraph, segments }))));
+    clips = new Array(parts.length);
+    current = Math.max(0, find(s.lastPage || 0, s.lastParagraph || 0));
+    finished = false;
+    error = '';
+    shownKey = '';
+    preparing = false;
+    show('oynatici');
+    render();
+    if (s.voice === VOICE_VERSION) {
+      const keys = await request('ses', 'readonly', (o) => o.getAllKeys(audioRange(s.id)));
+      const blobs = await request('ses', 'readonly', (o) => o.getAll(audioRange(s.id)));
+      if (id !== run) return;
+      keys.forEach((k, i) => (clips[k[1]] ??= blobs[i]));
+    }
+    s.voice = VOICE_VERSION;
+    s.opened = Date.now();
+    saveSermon(s).catch(() => {});
+    trimAudio();
+    // Ses daha önce indirildiyse beklemeden hazırlamaya başla.
+    if (setting('ses-hazir', false)) prepare();
+    render();
+  } else {
+    show('oynatici');
+    render();
+  }
+}
+
+/** Yer kaplamasın diye yalnızca son açılan üç vaazın sesi saklanır. */
+async function trimAudio() {
+  const all = await request('vaaz', 'readonly', (o) => o.getAll());
+  all.sort((a, b) => (b.opened || 0) - (a.opened || 0));
+  const keep = new Set(all.slice(0, 3).map((s) => s.id));
+  const keys = await request('ses', 'readonly', (o) => o.getAllKeys());
+  const old = new Set(keys.map((k) => k[0]).filter((id) => !keep.has(id)));
+  for (const id of old) await request('ses', 'readwrite', (o) => o.delete(audioRange(id)));
+}
+
+const find = (page, paragraph) =>
+  parts.findIndex((p) => p.page > page || (p.page === page && p.paragraph >= paragraph));
+
+/** Okunan yerden sona, sonra baştan okunan yere kadar bütün parçaları hazırlar. */
+async function prepare() {
+  restart = true;
+  if (preparing) return;
+  preparing = true;
+  const id = run;
+  try {
+    let at = current;
+    for (;;) {
+      if (restart) { at = current; restart = false; }
+      let i = -1;
+      for (let k = 0; k < parts.length; k++) {
+        const j = (at + k) % parts.length;
+        if (!clips[j]) { i = j; break; }
+      }
+      if (i < 0) break;
+      const pcm = await synthesize(parts[i].segments);
+      if (id !== run) return;
+      clips[i] = new Blob([pcm]);
+      const key = [sermon.id, i];
+      request('ses', 'readwrite', (o) => o.put(clips[i], key)).catch(() => {});
+      if (want && !track && i === current) playCurrent();
+      renderStatus();
+    }
+  } catch (err) {
+    if (id !== run) return;
+    console.error(err);
+    error = navigator.onLine || voiceState === 'ready'
+      ? 'Ses hazırlanamadı. Tekrar denemek için oynat tuşuna basın.'
+      : 'Sesin ilk kez indirilmesi için internet gerekiyor.';
+    if (!track) { want = false; audio.pause(); }
+  } finally {
+    if (id === run) { preparing = false; render(); }
+  }
+}
+
+/** Sıradaki hazır parçaları tek dosyada birleştirip çalar; arka planda da
+ *  kesilmesin diye dosya değişimi olabildiğince seyrek olur. */
+function playCurrent() {
+  if (!clips[current]) return playSilence();
+  const starts = [];
+  const blobs = [];
+  let t = 0;
+  let to = current;
+  for (; to < parts.length && clips[to] && t < MAX_JOIN_SECONDS; to++) {
+    starts.push(t);
+    blobs.push(clips[to]);
+    t += seconds(clips[to]);
+  }
+  const size = blobs.reduce((a, b) => a + b.size, 0);
+  const url = URL.createObjectURL(new Blob([wavHeader(size), ...blobs], { type: 'audio/wav' }));
+  setSource(url, false);
+  track = { from: current, to, url, starts };
+  start();
+  render();
+}
+
+/** Ses hazırlanırken sessizlik çalar; yoksa telefon sayfayı uykuya alıyor. */
+function playSilence() {
+  setSource(silence, true);
+  start();
+  render();
+}
+
+function setSource(url, loop) {
+  if (track) URL.revokeObjectURL(track.url);
+  track = null;
+  audio.loop = loop;
+  audio.src = url;
+  applySpeed();
+}
+function start() {
+  audio.play().catch((err) => {
+    if (err.name === 'AbortError') return; // hemen ardından başka ses başladı
+    want = false;
+    render();
+  });
+}
+function stopAudio() {
+  want = false;
+  audio.pause();
+  if (track) URL.revokeObjectURL(track.url);
+  track = null;
+  audio.removeAttribute('src');
+}
+function applySpeed() {
+  audio.defaultPlaybackRate = audio.playbackRate = speed;
+  audio.preservesPitch = audio.webkitPreservesPitch = true;
+}
+
+function play() {
+  if (!parts.length) return toast('Bu vaazda okunacak metin yok.');
+  if (finished) { finished = false; current = 0; }
+  want = true;
+  error = '';
+  if (track) { start(); render(); } else playCurrent();
+  prepare();
+}
+function pause() {
+  want = false;
+  audio.pause();
+  render();
+}
+function playFrom(page, paragraph = 0) {
+  const i = find(page, paragraph);
+  if (i < 0) return;
+  current = i;
+  finished = false;
+  want = true;
+  error = '';
+  if (track && i >= track.from && i < track.to) {
+    audio.currentTime = track.starts[i - track.from] + 0.01;
+    start();
+    render();
+  } else playCurrent();
+  remember();
+  prepare();
+}
+function changePage(step) {
+  const p = (parts[current]?.page ?? 0) + step;
+  if (p >= 0 && p < pages.length) playFrom(p);
+}
+function remember() {
+  const p = parts[current];
+  if (!p) return;
+  sermon.lastPage = p.page;
+  sermon.lastParagraph = p.paragraph;
+  saveSermon(sermon).catch(() => {});
+}
+
+audio.addEventListener('timeupdate', () => {
+  if (!track || audio.seeking) return;
+  let i = track.starts.length - 1;
+  while (i > 0 && audio.currentTime < track.starts[i]) i--;
+  if (track.from + i === current) return;
+  current = track.from + i;
+  remember();
+  render();
+});
+audio.addEventListener('ended', () => {
+  if (!track) return;
+  const next = track.to;
+  if (next >= parts.length) {
+    finished = true;
+    current = 0;
+    stopAudio();
+  } else {
+    current = next;
+    playCurrent();
+    prepare();
+  }
+  remember();
+  render();
+});
+// Telefon görüşmesi gibi dış kesintiler de duraklatır.
+audio.addEventListener('pause', () => {
+  if (want && !audio.ended && track && audio.currentTime < audio.duration - 0.2) { want = false; render(); }
+});
+audio.addEventListener('play', () => { if (!want && track) { want = true; render(); } });
+if ('mediaSession' in navigator) {
+  const on = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch { /* desteklenmiyor */ } };
+  on('play', play);
+  on('pause', pause);
+  on('previoustrack', () => changePage(-1));
+  on('nexttrack', () => changePage(1));
+}
+
+// --------------------------------------------------------------------- arayüz
+
+let shownKey = '';
+
+function render() {
+  if (!sermon) return;
+  const pos = parts[current] ?? { page: 0, paragraph: 0 };
+  const key = `${sermon.id}/${pos.page}`;
+  if (key !== shownKey) {
+    shownKey = key;
+    renderPage(pos.page);
+  }
+  for (const [i, el] of [...$('govde').querySelectorAll('p')].entries()) {
+    const now = i === pos.paragraph;
+    if (now === el.hasAttribute('aria-current')) continue;
+    if (now) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+    if (now && i > 0) {
+      const box = $('govde');
+      box.scrollTo({ top: el.offsetTop - box.offsetTop - box.clientHeight / 4, behavior: 'smooth' });
+    }
+  }
+  const b = $('oynat');
+  b.classList.toggle('caliyor', want);
+  b.classList.toggle('bekliyor', want && !track);
+  b.setAttribute('aria-label', want ? 'Duraklat' : 'Oynat');
+  $('onceki').disabled = pos.page === 0;
+  $('sonraki').disabled = pos.page >= pages.length - 1;
+  $('ilerleme').firstElementChild.style.width = `${finished ? 100 : (current / Math.max(1, parts.length)) * 100}%`;
+  for (const el of $('hizlar').children) el.setAttribute('aria-pressed', Number(el.dataset.hiz) === speed);
+  renderStatus();
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.playbackState = want ? 'playing' : 'paused';
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: sermon.title, artist: `${pos.page + 1}. sayfa`,
+      artwork: [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }],
+    });
+  }
+}
+
+function renderPage(page) {
+  $('baslik').textContent = sermon.title;
+  $('sure').textContent = `Vaaz üslubuyla yaklaşık ${minutes(pages.reduce((a, p) => a + p.seconds, 0))}`;
+  $('sayfalar').replaceChildren(...pages.map((_, i) => {
+    const b = document.createElement('button');
+    b.className = 'secim';
+    b.textContent = i + 1;
+    b.setAttribute('aria-label', `${i + 1}. sayfadan başlat`);
+    b.setAttribute('aria-pressed', i === page);
+    b.onclick = () => playFrom(i);
+    return b;
+  }));
+  const chosen = $('sayfalar').children[page];
+  $('sayfalar').scrollLeft = chosen.offsetLeft - $('sayfalar').clientWidth / 2;
+  const h = document.createElement('h2');
+  h.textContent = `${page + 1}. sayfa, yaklaşık ${minutes(pages[page].seconds)}`;
+  $('govde').replaceChildren(h, ...pages[page].paragraphs.map((q, i) => {
+    const p = document.createElement('p');
+    p.textContent = q.text;
+    if (q.arabic) { p.className = 'ar'; p.dir = 'rtl'; p.lang = 'ar'; }
+    p.onclick = () => { if (!String(getSelection())) playFrom(page, i); };
+    return p;
+  }));
+  $('govde').scrollTop = 0;
+}
+
+function renderStatus() {
+  if (!sermon) return;
+  const total = parts.length;
+  const ready = parts.reduce((n, _, i) => n + (clips[i] ? 1 : 0), 0);
+  let text = '';
+  if (error) text = error;
+  else if (preparing && voiceState === 'download') text = `Ses indiriliyor (yalnızca ilk sefer): %${voicePercent}`;
+  else if (preparing && voiceState !== 'ready') text = 'Ses açılıyor';
+  else if (preparing) text = `Vaaz hazırlanıyor: %${Math.floor((ready / total) * 100)}`;
+  else if (ready === total && total) text = 'Vaazın tamamı hazır, internetsiz de çalar';
+  else if (!setting('ses-hazir', false)) text = 'İlk çalmada ses indirilir (145 MB), Wi-Fi önerilir';
+  $('durum').textContent = text;
+  $('durum').classList.toggle('hata', !!error);
+}
+
+async function renderList() {
+  const all = await request('vaaz', 'readonly', (o) => o.getAll());
+  all.sort((a, b) => b.id - a.id);
+  $('bos').hidden = all.length > 0;
+  $('vaazlar').replaceChildren(...all.map((s) => {
+    const li = document.createElement('li');
+    const open = document.createElement('button');
+    open.className = 'ac';
+    const b = document.createElement('b');
+    b.textContent = s.title;
+    const small = document.createElement('small');
+    small.textContent = `${s.pages.length} sayfa, yaklaşık ${minutes(s.seconds)}`;
+    open.append(b, small);
+    open.onclick = () => { history.pushState({ view: 'oynatici' }, ''); openSermon(sermon?.id === s.id ? sermon : s); };
+    const del = document.createElement('button');
+    del.className = 'sil';
+    del.textContent = 'Sil';
+    del.setAttribute('aria-label', `${s.title} vaazını sil`);
+    del.onclick = () => askDelete(s);
+    li.classList.toggle('calan', want && sermon?.id === s.id);
+    li.append(open, del);
+    return li;
+  }));
+}
+
+function askDelete(s) {
+  const d = $('sil');
+  d.querySelector('p').textContent = s.title;
+  d.returnValue = '';
+  d.onclose = async () => {
+    if (d.returnValue !== 'evet') return;
+    if (sermon?.id === s.id) { run++; stopAudio(); sermon = null; preparing = false; }
+    await request('vaaz', 'readwrite', (o) => o.delete(s.id));
+    await request('ses', 'readwrite', (o) => o.delete(audioRange(s.id)));
+    renderList();
+  };
+  d.showModal();
+}
+
+function show(view) {
+  for (const id of ['liste', 'metin', 'oynatici']) $(id).hidden = id !== view;
+  if (view === 'liste') renderList();
+}
+
+async function addSermon(title, d) {
+  const short = title.length <= 60 ? title : title.slice(0, Math.max(20, title.lastIndexOf(' ', 57))) + '…';
+  const s = { id: Date.now(), title: short, pages: d.pages, seconds: d.seconds };
+  await saveSermon(s);
+  navigator.storage?.persist?.().catch(() => {});
+  history.replaceState({ view: 'oynatici' }, '');
+  openSermon(s);
+}
+
+$('dosya').onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const docx = /\.docx$/i.test(f.name);
+    if (!docx && !/\.txt$/i.test(f.name)) return toast('Yalnızca Word (.docx) ve .txt dosyaları açılabiliyor.');
+    const d = JSON.parse(vaazReadFile(new Uint8Array(await f.arrayBuffer()), docx));
+    if (d.error) return toast(d.error);
+    if (!d.pages.length) return toast('Dosyada okunacak metin bulunamadı.');
+    history.pushState({ view: 'oynatici' }, '');
+    await addSermon(f.name.replace(/\.[^.]+$/, ''), d);
+  } catch (err) {
+    console.error(err);
+    toast('Dosya açılamadı.');
+  } finally {
+    e.target.value = '';
+  }
+};
+
+let draft;
+$('yapistir').onclick = () => {
+  history.pushState({ view: 'metin' }, '');
+  show('metin');
+  $('alan').focus();
+};
+$('alan').oninput = () => {
+  draft = JSON.parse(vaazPaginate($('alan').value));
+  const n = draft.pages.length;
+  $('ozet').textContent = n ? `${n} sayfa, vaaz üslubuyla yaklaşık ${minutes(draft.seconds)}` : '\u00a0';
+  $('kaydet').disabled = !n;
+};
+$('kaydet').onclick = async () => {
+  $('kaydet').disabled = true;
+  try {
+    await addSermon(draft.title, draft);
+    $('alan').value = '';
+    $('ozet').textContent = '\u00a0';
+  } catch (err) {
+    console.error(err);
+    $('kaydet').disabled = false;
+    toast('Vaaz kaydedilemedi.');
+  }
+};
+
+$('hizlar').append(...SPEEDS.map((v) => {
+  const b = document.createElement('button');
+  b.className = 'secim';
+  b.dataset.hiz = v;
+  b.textContent = `${String(v).replace('.', ',')}×`;
+  b.onclick = () => { speed = v; setSetting('hiz', v); applySpeed(); render(); };
+  return b;
+}));
+$('oynat').onclick = () => (want ? pause() : play());
+$('onceki').onclick = () => changePage(-1);
+$('sonraki').onclick = () => changePage(1);
+for (const b of document.querySelectorAll('.geri')) b.onclick = () => history.back();
+window.onpopstate = (e) => {
+  const view = e.state?.view;
+  show(view === 'metin' || (view === 'oynatici' && sermon) ? view : 'liste');
+};
+history.replaceState(null, '');
+show('liste');
+
+if ('serviceWorker' in navigator) {
+  // İlk açılışta bir kez yenilenir; çok çekirdekli çalışma ancak öyle açılıyor.
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    if (!crossOriginIsolated && !sessionStorage.getItem('yenilendi') && !sermon && $('metin').hidden) {
+      sessionStorage.setItem('yenilendi', '1');
+      location.reload();
+    }
+  }).catch(console.error);
+}
