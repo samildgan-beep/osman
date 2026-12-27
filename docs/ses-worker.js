@@ -18,25 +18,49 @@ const RATE = 44100;
 const HOP = 512 * 6;
 const CHANNELS = 24 * 6;
 
-ort.env.wasm.wasmPaths = new URL('./ort/', import.meta.url).href;
+if (!self.TEK_DOSYA) ort.env.wasm.wasmPaths = new URL('./ort/', self.location.href).href;
 ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) : 1;
 
 let engine;
 
+/** Model saklama: site önbelleği; dosyadan açılınca (file://) IndexedDB. */
+async function modelStore() {
+  if (!self.TEK_DOSYA) {
+    const cache = await caches.open(CACHE);
+    return {
+      get: async (url) => (await cache.match(url))?.arrayBuffer(),
+      put: (url, buf) => cache.put(url, new Response(buf)),
+    };
+  }
+  const db = await new Promise((ok, fail) => {
+    const r = indexedDB.open(CACHE, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('dosya');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  });
+  const run = (mode, fn) => new Promise((ok, fail) => {
+    const t = db.transaction('dosya', mode);
+    const r = fn(t.objectStore('dosya'));
+    t.oncomplete = () => ok(r.result);
+    t.onerror = t.onabort = () => fail(t.error);
+  });
+  return {
+    get: (url) => run('readonly', (o) => o.get(url)),
+    put: (url, buf) => run('readwrite', (o) => o.put(buf.buffer, url)),
+  };
+}
+
 async function download() {
-  const cache = await caches.open(CACHE);
+  const store = await modelStore();
   let done = 0;
   const out = {};
   for (const [name, size] of Object.entries(FILES)) {
     const url = BASE + name;
-    const hit = await cache.match(url);
-    if (hit) {
-      const buf = await hit.arrayBuffer();
-      if (buf.byteLength === size) {
-        out[name] = buf;
-        done += size;
-        continue;
-      }
+    const hit = await store.get(url);
+    if (hit?.byteLength === size) {
+      out[name] = hit;
+      done += size;
+      continue;
     }
     const res = await fetch(url);
     if (!res.ok) throw new Error('indirme ' + res.status);
@@ -52,7 +76,7 @@ async function download() {
     }
     if (at !== size) throw new Error('indirme yarım kaldı');
     // Kayda sığmazsa ses yine çalışır, yalnızca sonraki açılışta yeniden iner.
-    await cache.put(url, new Response(buf)).catch(() => {});
+    await store.put(url, buf).catch(() => {});
     out[name] = buf.buffer;
     done += size;
   }
@@ -60,6 +84,10 @@ async function download() {
 }
 
 async function load() {
+  if (self.TEK_DOSYA) {
+    ort.env.wasm.wasmBinary = await new Response(
+      new Blob([await self.TEK_DOSYA]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
   const f = await download();
   postMessage({ type: 'loading' });
   const session = async (name) => {
@@ -132,7 +160,10 @@ async function synthesize(segments) {
   return pcm;
 }
 
+if (self.TEK_DOSYA) self.TEK_DOSYA = new Promise((ok) => (self.motorGeldi = ok));
+
 onmessage = async ({ data }) => {
+  if (data.motor) return self.motorGeldi(data.motor);
   try {
     const pcm = await synthesize(data.segments);
     postMessage({ type: 'audio', id: data.id, pcm: pcm.buffer }, [pcm.buffer]);

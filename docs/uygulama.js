@@ -56,7 +56,7 @@ let voicePercent = 0;
 
 function synthesize(segments) {
   if (!worker) {
-    worker = new Worker('ses-worker.js', { type: 'module' });
+    worker = window.tekDosyaWorker?.() ?? new Worker('ses-worker.js', { type: 'module' });
     worker.onmessage = ({ data }) => {
       if (data.type === 'audio' || data.type === 'error') {
         const w = waiting.get(data.id);
@@ -366,7 +366,7 @@ function render() {
     navigator.mediaSession.playbackState = want ? 'playing' : 'paused';
     navigator.mediaSession.metadata = new MediaMetadata({
       title: sermon.title, artist: `${pos.page + 1}. sayfa`,
-      artwork: [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }],
+      artwork: [{ src: document.querySelector('link[rel=icon]').href, sizes: '192x192', type: 'image/png' }],
     });
   }
 }
@@ -528,7 +528,7 @@ window.onpopstate = (e) => {
 history.replaceState(null, '');
 show('liste');
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !window.tekDosyaWorker) {
   // İlk açılışta bir kez yenilenir; çok çekirdekli çalışma ancak öyle açılıyor.
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
     if (!crossOriginIsolated && !sessionStorage.getItem('yenilendi') && !sermon && $('metin').hidden) {
