@@ -85,7 +85,11 @@ function synthesize(segments) {
       }
       voiceState = data.type;
       voicePercent = data.percent ?? 0;
-      if (data.type === 'ready') setSetting('ses-hazir', true);
+      if (data.type === 'ready') {
+        setSetting('ses-hazir', true);
+        // PDF okuyucu da internetsiz kullanım için önbelleğe girsin.
+        if (useHistory) for (const u of ['pdf-oku.js', 'pdf/pdf.min.mjs', 'pdf/pdf.worker.min.mjs']) fetch(u).catch(() => {});
+      }
       renderStatus();
     };
     worker.onerror = (e) => {
@@ -491,13 +495,31 @@ async function addSermon(title, d) {
   openSermon(s);
 }
 
+async function openPdf(bytes) {
+  if (!useHistory) return { error: 'PDF yalnızca web sitesinde açılıyor. Metni kopyalayıp yapıştırabilirsiniz.' };
+  toast('PDF okunuyor');
+  const [pdfjs, { readPdf }] = await Promise.all([import('./pdf/pdf.min.mjs'), import('./pdf-oku.js')]);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf/pdf.worker.min.mjs', location.href).href;
+  let pages;
+  try {
+    pages = await readPdf(pdfjs, bytes);
+  } catch (err) {
+    console.error(err);
+    return { error: err.name === 'PasswordException' ? 'Bu PDF şifreli, açılamadı.' : 'Bu PDF açılamadı. Dosya bozuk olabilir.' };
+  }
+  if (!pages.length) return { error: 'Bu PDF taranmış görüntülerden oluşuyor, içinde okunacak yazı yok. Word dosyasını ya da metnini kullanın.' };
+  $('bildirim').hidden = true;
+  return JSON.parse(vaazPaginate(pages.map((p) => p.join('\n')).join('\f')));
+}
+
 $('dosya').onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
   try {
-    const docx = /\.docx$/i.test(f.name);
-    if (!docx && !/\.txt$/i.test(f.name)) return toast('Yalnızca Word (.docx) ve .txt dosyaları açılabiliyor.');
-    const d = JSON.parse(vaazReadFile(new Uint8Array(await f.arrayBuffer()), docx));
+    const type = f.name.match(/\.(pdf|docx?|txt)$/i)?.[1].toLowerCase() ?? (f.type === 'application/pdf' ? 'pdf' : '');
+    if (!type) return toast('Yalnızca PDF, Word (.docx, .doc) ve .txt dosyaları açılabiliyor.');
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const d = type === 'pdf' ? await openPdf(bytes) : JSON.parse(vaazReadFile(bytes, type !== 'txt'));
     if (d.error) return toast(d.error);
     if (!d.pages.length) return toast('Dosyada okunacak metin bulunamadı.');
     push('oynatici');

@@ -3,7 +3,7 @@
 Türkçe ve Arapça karışık vaaz metinlerini erkek sesiyle, baştan sona okuyan
 iOS ve Android uygulaması.
 
-- Word (.docx), .txt dosyası ya da yapıştırılan metin
+- Word (.docx, .doc), .txt dosyası ya da yapıştırılan metin; web sitesinde PDF de
 - İstenen sayfadan ya da paragraftan başlatma
 - 1×, 1,25×, 1,5×, 1,75×, 2× hız
 - Vaaz üslubuyla yaklaşık süre tahmini
@@ -16,7 +16,8 @@ iOS ve Android uygulaması.
 Settings > Pages > Deploy from a branch > `claude/zealous-rubin-qv3xnn`, `/docs`.
 
 Ses modeli ilk çalmada Hugging Face'ten indirilip tarayıcıda saklanır; vaaz
-metinleri cihazdan çıkmaz. `lib/text/` değişirse `tool/web_derle.sh` çalıştırın.
+metinleri cihazdan çıkmaz. PDF'leri pdf.js okur (`tool/pdf_js_al.mjs`,
+`docs/pdf-oku.js`; test: `node --test test/web/`). `lib/text/` değişirse `tool/web_derle.sh` çalıştırın.
 
 ## Derleme
 

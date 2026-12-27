@@ -6,8 +6,8 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
-import '../text/docx.dart';
 import '../text/sermon_text.dart';
+import '../text/word.dart';
 
 @JS('vaazPaginate')
 external set _paginate(JSFunction f);
@@ -18,10 +18,10 @@ external set _analyze(JSFunction f);
 
 void main() {
   _paginate = ((String text) => _describe(paginate(text))).toJS;
-  _readFile = ((JSUint8Array bytes, bool isDocx) {
+  _readFile = ((JSUint8Array bytes, bool isWord) {
     try {
       final Uint8List b = bytes.toDart;
-      return _describe(isDocx ? readDocx(b) : paginate(decodeText(b)));
+      return _describe(isWord ? readWord(b) : paginate(decodeText(b)));
     } on FormatException catch (e) {
       return jsonEncode({'error': e.message});
     }

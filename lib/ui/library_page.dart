@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../sermon.dart';
 import '../sermon_player.dart';
-import '../text/docx.dart';
 import '../text/sermon_text.dart';
+import '../text/word.dart';
 import 'format.dart';
 import 'paste_page.dart';
 import 'player_page.dart';
@@ -43,11 +43,11 @@ class _LibraryPageState extends State<LibraryPage> {
 
   Future<void> _pickFile() async {
     try {
-      final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['docx', 'txt']);
+      final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['docx', 'doc', 'txt']);
       if (f == null) return;
       final bytes = await f.readAsBytes();
-      final isDocx = f.name.toLowerCase().endsWith('.docx');
-      final pages = isDocx ? readDocx(bytes) : paginate(decodeText(bytes));
+      final isWord = RegExp(r'\.docx?$', caseSensitive: false).hasMatch(f.name);
+      final pages = isWord ? readWord(bytes) : paginate(decodeText(bytes));
       if (pages.isEmpty) return _say('Dosyada okunacak metin bulunamadı.');
       await _add(Sermon.create(f.name.replaceAll(RegExp(r'\.[^.]+$'), ''), pages));
     } on FormatException catch (e) {
