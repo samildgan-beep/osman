@@ -17,7 +17,7 @@ Settings > Pages > Deploy from a branch > `claude/zealous-rubin-qv3xnn`, `/docs`
 
 Ses modeli ilk çalmada Hugging Face'ten indirilip tarayıcıda saklanır; vaaz
 metinleri cihazdan çıkmaz. PDF'leri pdf.js okur (`tool/pdf_js_al.mjs`,
-`docs/pdf-oku.js`; test: `node --test test/web/`). `lib/text/` değişirse `tool/web_derle.sh` çalıştırın.
+`docs/pdf-oku.js`; test: `node --test test/web/*.mjs`). `lib/text/` değişirse `tool/web_derle.sh` çalıştırın.
 
 ## Derleme
 

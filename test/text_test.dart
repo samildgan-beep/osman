@@ -59,7 +59,8 @@ void main() {
   test('uzun paragraf parçalara ayrılır', () {
     final parts = speechParts(List.filled(20, 'Bu bir cümledir, burada biter.').join(' '));
     expect(parts.length, greaterThan(2));
-    expect(parts.expand((p) => p).length, 20);
+    expect(parts.every((p) => p.length == 1), true); // cümleler birlikte okunur
+    expect(parts.expand((p) => p).map((s) => countWords(s.text)).reduce((a, b) => a + b), 100);
     expect(speechParts('***'), isEmpty);
   });
 

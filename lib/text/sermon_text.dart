@@ -134,15 +134,15 @@ List<Segment> segmentParagraph(String paragraph) {
     for (final piece in _sentences(text)) {
       final t = _trimPunctuation(piece.replaceAll(RegExp(r'\s+'), ' '));
       if (!_arLetter.hasMatch(t) && !_latin.hasMatch(t)) continue;
-      final ends = RegExp(r'[.!?…؟:]$').hasMatch(t);
-      out.add(Segment(lang, t, pauseAfterMs: ends ? 450 : 200));
+      out.add(Segment(lang, t));
     }
   }
   return out;
 }
 
 /// Paragrafı 10-20 saniyelik parçalara toplar; böylece çalma, uzun paragrafın
-/// tamamının hazırlanmasını beklemez.
+/// tamamının hazırlanmasını beklemez. Aynı dildeki cümleler tek seferde
+/// okunur; cümle cümle okumak noktalarda uzun beklemelere yol açıyordu.
 List<List<Segment>> speechParts(String paragraph) {
   final parts = <List<Segment>>[];
   var size = 0;
@@ -151,8 +151,19 @@ List<List<Segment>> speechParts(String paragraph) {
       parts.add([]);
       size = 0;
     }
-    parts.last.add(s);
+    final part = parts.last;
+    if (part.isNotEmpty && part.last.lang == s.lang) {
+      final before = part.removeLast().text;
+      final comma = RegExp(r'[.!?…؟:;؛]$').hasMatch(before) ? '' : (s.lang == Lang.ar ? '،' : ',');
+      part.add(Segment(s.lang, '$before$comma ${s.text}'));
+    } else {
+      part.add(s);
+    }
     size += s.text.length;
+  }
+  if (parts.isNotEmpty) {
+    final last = parts.last.removeLast();
+    parts.last.add(Segment(last.lang, last.text, pauseAfterMs: 550)); // paragraf arası
   }
   return parts;
 }

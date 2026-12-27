@@ -9,14 +9,18 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../text/sermon_text.dart';
 import 'speech.dart';
+import 'tighten.dart';
 import 'wav.dart';
 
 /// Supertonic 3'ün "M2" erkek sesi (dosyadaki sıra: F1-F5, M1-M5).
 const int _voice = 6;
 const int _steps = 5;
 
-/// Ses ayarı ya da model değişince artırılır; eski ses dosyaları kullanılmaz.
+/// Model dosyaları değişince artırılır.
 const String _version = 'supertonic3-m2-1';
+
+/// Ses ayarı değişince artırılır; eski ses dosyaları kullanılmaz.
+const String _audioVersion = 'supertonic3-m2-2';
 
 const List<String> voiceFiles = [
   'duration_predictor.int8.onnx',
@@ -70,7 +74,7 @@ class SupertonicSpeech implements Speech {
 
   @override
   Future<String> synthesize(List<Segment> part) async {
-    final text = utf8.encode('$_version|${part.map((s) => '$s~${s.pauseAfterMs}').join('|')}');
+    final text = utf8.encode('$_audioVersion|${part.map((s) => '$s~${s.pauseAfterMs}').join('|')}');
     // Object.hash her açılışta değişebildiği için kalıcı bir sağlama kullanılır.
     final name = '${getCrc32(text).toRadixString(16)}-${getCrc32(text.reversed.toList()).toRadixString(16)}-${text.length}';
     final path = p.join(cacheDir.path, '$name.wav');
@@ -134,7 +138,7 @@ void _run((String, SendPort) args) {
         );
         if (audio.samples.isEmpty) throw StateError('Ses üretilemedi: ${s.text}');
         wav
-          ..addSamples(audio.samples)
+          ..addSamples(tighten(audio.samples, tts.sampleRate))
           ..addSilence(s.pauseAfterMs);
       }
       // Yarım kalmış dosya hazır sanılmasın.

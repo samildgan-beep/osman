@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const RATE = 44100;
-const VOICE_VERSION = 'm2-1';
+const VOICE_VERSION = 'm2-2';
 const MAX_JOIN_SECONDS = 600;
 
 // ------------------------------------------------------------------- kayıtlar
@@ -160,6 +160,10 @@ async function openSermon(s) {
       const blobs = await request('ses', 'readonly', (o) => o.getAll(audioRange(s.id)));
       if (id !== run) return;
       keys.forEach((k, i) => (clips[k[1]] ??= blobs[i]));
+    } else if (s.voice) {
+      // Eski ayarla hazırlanmış sesler yenileriyle karışmasın.
+      await request('ses', 'readwrite', (o) => o.delete(audioRange(s.id)));
+      if (id !== run) return;
     }
     s.voice = VOICE_VERSION;
     s.opened = Date.now();

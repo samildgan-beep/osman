@@ -1,5 +1,6 @@
 // Supertonic 3 sesini (M2) tarayıcının içinde çalıştırır. Metin hiçbir yere gönderilmez.
 import * as ort from './ort/ort.wasm.min.mjs';
+import { tighten } from './sessizlik.js';
 
 const BASE = 'https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4/';
 const CACHE = 'ses-modeli-1';
@@ -127,7 +128,7 @@ async function synthesize(segments) {
   const e = await engine;
   postMessage({ type: 'ready' });
   const pieces = [];
-  for (const s of segments) pieces.push(await speak(e, s), new Float32Array(Math.floor((RATE * s.pause) / 1000)));
+  for (const s of segments) pieces.push(tighten(await speak(e, s), RATE), new Float32Array(Math.floor((RATE * s.pause) / 1000)));
   const pcm = new Int16Array(pieces.reduce((a, p) => a + p.length, 0));
   let at = 0;
   for (const p of pieces) for (const v of p) pcm[at++] = Math.max(-1, Math.min(1, v)) * 32767;
