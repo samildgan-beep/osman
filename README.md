@@ -1,2 +1,30 @@
-# osman
-web designer
+# Vaaz Okuyucu
+
+Türkçe ve Arapça karışık vaaz metinlerini erkek sesiyle, baştan sona okuyan
+iOS ve Android uygulaması.
+
+- Word (.docx), .txt dosyası ya da yapıştırılan metin
+- İstenen sayfadan ya da paragraftan başlatma
+- 1×, 1,25×, 1,5×, 1,75×, 2× hız
+- Vaaz üslubuyla yaklaşık süre tahmini
+- Arka planda ve kilit ekranında çalma, kaldığı yeri hatırlama
+- İnternetsiz çalışır; metinler telefondan çıkmaz
+
+## Derleme
+
+```sh
+tool/ses_indir.sh        # ses modeli, bir kez (~145 MB)
+flutter test
+flutter build apk --release --split-per-abi
+flutter build ipa        # Mac ve Apple geliştirici hesabı gerekir
+```
+
+Her gönderimde GitHub Actions iki sürümü de derler (Actions sekmesi, Artifacts).
+iOS çıktısı imzasızdır; telefona kurmadan önce imzalanması gerekir.
+
+## Ses
+
+[Supertonic 3](https://huggingface.co/Supertone/supertonic-3), "M2" sesi;
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) ile telefonda çalışır.
+Modelin lisansı (OpenRAIL-M): `assets/voice/LICENSE`. Sesi değiştirmek için
+`lib/speech/supertonic_speech.dart` içindeki `_voice` ve `_version` değerleri.
