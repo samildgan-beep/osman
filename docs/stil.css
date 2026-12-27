@@ -44,8 +44,13 @@ footer { padding: 12px 20px 4px; flex: none; }
 #vaazlar .calan b { color: var(--ana); }
 #vaazlar small { font-size: 15px; color: var(--soluk); }
 #vaazlar .sil { min-width: 64px; min-height: 48px; color: var(--soluk); font-size: 15px; }
-#bos { flex: 1; margin: 0; padding: 40px; display: grid; place-content: center; text-align: center; color: var(--soluk); }
-#bos:not([hidden]) { order: 0; }
+#bos { flex: 1; overflow-y: auto; padding: 12px 24px; }
+#bos h2 { margin: 0 0 12px; font-size: 18px; }
+#bos ol { margin: 0; padding-left: 22px; }
+#bos li { margin-bottom: 14px; color: var(--soluk); }
+#bos li::marker { color: var(--ana); font-weight: 700; }
+#bos b { color: var(--yazi); }
+#bos p { margin: 4px 0 0; color: var(--soluk); font-size: 15px; }
 main:has(#bos:not([hidden])) #vaazlar { display: none; }
 
 #alan { flex: 1; margin: 4px 20px 0; padding: 14px; resize: none; background: none; border: 1.5px solid var(--cizgi); border-radius: 12px; }

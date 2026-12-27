@@ -557,6 +557,12 @@ window.onpopstate = (e) => {
   const view = e.state?.view;
   show(view === 'metin' || (view === 'oynatici' && sermon) ? view : 'liste');
 };
+// iPhone ana ekran uygulamasının kayıtları Safari'den ayrıdır; bu yüzden ilk adım eklemek.
+const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+$('ekle').hidden = !useHistory || installed;
+$('ekle').querySelector('span').textContent = /iPhone|iPad/.test(navigator.userAgent)
+  ? 'Safari\'de Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokunun ve uygulamayı oradan açın.'
+  : 'Tarayıcı menüsünden “Ana ekrana ekle”yi seçin ve uygulamayı oradan açın.';
 if (useHistory) history.replaceState(null, '');
 show('liste');
 
