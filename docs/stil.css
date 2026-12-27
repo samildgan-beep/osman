@@ -4,10 +4,15 @@
   --yuzey: #dfe5e1; --okunan: #c3efe0; --okunan-yazi: #00382e; --cizgi: #cad3ce; --hata: #a3211c;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     --zemin: #0f1513; --yazi: #dee4e0; --soluk: #a9b6b0; --ana: #84d6c0; --ana-yazi: #00382e;
     --yuzey: #2c3431; --okunan: #0b4f42; --okunan-yazi: #d3f7ea; --cizgi: #39433f; --hata: #ffb4ab;
   }
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark;
+    --zemin: #0f1513; --yazi: #dee4e0; --soluk: #a9b6b0; --ana: #84d6c0; --ana-yazi: #00382e;
+    --yuzey: #2c3431; --okunan: #0b4f42; --okunan-yazi: #d3f7ea; --cizgi: #39433f; --hata: #ffb4ab;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -76,6 +81,6 @@ main:has(#bos:not([hidden])) #vaazlar { display: none; }
 dialog { border: 0; border-radius: 20px; padding: 22px; max-width: 320px; background: var(--zemin); color: var(--yazi); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog h2 { margin: 0; font-size: 19px; }
-dialog form { display: flex; justify-content: flex-end; gap: 8px; }
+dialog .secenek { display: flex; justify-content: flex-end; gap: 8px; }
 dialog button { min-height: 48px; padding: 0 16px; font-weight: 600; color: var(--ana); }
 #bildirim { position: fixed; inset: auto 20px calc(90px + env(safe-area-inset-bottom)); max-width: 440px; margin: auto; padding: 14px 18px; border-radius: 12px; background: var(--yazi); color: var(--zemin); text-align: center; }

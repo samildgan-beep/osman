@@ -6,23 +6,42 @@ const MAX_JOIN_SECONDS = 600;
 
 // ------------------------------------------------------------------- kayıtlar
 
-const db = await new Promise((ok, fail) => {
-  const r = indexedDB.open('vaaz-okuyucu', 1);
-  r.onupgradeneeded = () => {
-    r.result.createObjectStore('vaaz', { keyPath: 'id' });
-    r.result.createObjectStore('ses'); // anahtar: [vaaz kimliği, parça sırası]
+const db = await new Promise((ok) => {
+  try {
+    const r = indexedDB.open('vaaz-okuyucu', 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('vaaz', { keyPath: 'id' });
+      r.result.createObjectStore('ses'); // anahtar: [vaaz kimliği, parça sırası]
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ok(null);
+  } catch {
+    ok(null); // önizleme ve gizli gezinti kayda izin vermeyebilir
+  }
+});
+const request = db
+  ? (store, mode, fn) => new Promise((ok, fail) => {
+    const t = db.transaction(store, mode);
+    const r = fn(t.objectStore(store));
+    t.oncomplete = () => ok(r?.result);
+    t.onerror = t.onabort = () => fail(t.error);
+  })
+  : memoryStore();
+
+/** Kayıt alanı yoksa vaazlar sayfa açık kaldığı sürece bellekte durur. */
+function memoryStore() {
+  const sermons = new Map();
+  return async (store, mode, fn) => {
+    if (store === 'ses') return fn({ getAll: () => ({ result: [] }), getAllKeys: () => ({ result: [] }), put() {}, delete() {} })?.result;
+    return fn({
+      getAll: () => ({ result: [...sermons.values()] }),
+      put: (s) => { sermons.set(s.id, s); },
+      delete: (id) => { sermons.delete(id); },
+    })?.result;
   };
-  r.onsuccess = () => ok(r.result);
-  r.onerror = () => fail(r.error);
-});
-const request = (store, mode, fn) => new Promise((ok, fail) => {
-  const t = db.transaction(store, mode);
-  const r = fn(t.objectStore(store));
-  t.oncomplete = () => ok(r?.result);
-  t.onerror = t.onabort = () => fail(t.error);
-});
+}
 const saveSermon = (s) => request('vaaz', 'readwrite', (o) => o.put(s));
-const audioRange = (id) => IDBKeyRange.bound([id], [id, []]);
+const audioRange = (id) => (db ? IDBKeyRange.bound([id], [id, []]) : null);
 
 function setting(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -406,7 +425,7 @@ function renderStatus() {
   else if (preparing && voiceState === 'download') text = `Ses indiriliyor (yalnızca ilk sefer): %${voicePercent}`;
   else if (preparing && voiceState !== 'ready') text = 'Ses açılıyor';
   else if (preparing) text = `Vaaz hazırlanıyor: %${Math.floor((ready / total) * 100)}`;
-  else if (ready === total && total) text = 'Vaazın tamamı hazır, internetsiz de çalar';
+  else if (ready === total && total) text = db && useHistory ? 'Vaazın tamamı hazır, internetsiz de çalar' : 'Vaazın tamamı hazır';
   else if (!setting('ses-hazir', false)) text = 'İlk çalmada ses indirilir (145 MB), Wi-Fi önerilir';
   $('durum').textContent = text;
   $('durum').classList.toggle('hata', !!error);
@@ -425,7 +444,7 @@ async function renderList() {
     const small = document.createElement('small');
     small.textContent = `${s.pages.length} sayfa, yaklaşık ${minutes(s.seconds)}`;
     open.append(b, small);
-    open.onclick = () => { history.pushState({ view: 'oynatici' }, ''); openSermon(sermon?.id === s.id ? sermon : s); };
+    open.onclick = () => { push('oynatici'); openSermon(sermon?.id === s.id ? sermon : s); };
     const del = document.createElement('button');
     del.className = 'sil';
     del.textContent = 'Sil';
@@ -448,7 +467,14 @@ function askDelete(s) {
     await request('ses', 'readwrite', (o) => o.delete(audioRange(s.id)));
     renderList();
   };
+  for (const b of d.querySelectorAll('button')) b.onclick = () => d.close(b.value);
   d.showModal();
+}
+
+// Tek dosyada ve gömülü sayfada tarayıcı geçmişi güvenilir değil; orada kullanılmaz.
+const useHistory = !window.tekDosyaWorker;
+function push(view, replace) {
+  if (useHistory) history[replace ? 'replaceState' : 'pushState']({ view }, '');
 }
 
 function show(view) {
@@ -461,7 +487,7 @@ async function addSermon(title, d) {
   const s = { id: Date.now(), title: short, pages: d.pages, seconds: d.seconds };
   await saveSermon(s);
   navigator.storage?.persist?.().catch(() => {});
-  history.replaceState({ view: 'oynatici' }, '');
+  push('oynatici', true);
   openSermon(s);
 }
 
@@ -474,7 +500,7 @@ $('dosya').onchange = async (e) => {
     const d = JSON.parse(vaazReadFile(new Uint8Array(await f.arrayBuffer()), docx));
     if (d.error) return toast(d.error);
     if (!d.pages.length) return toast('Dosyada okunacak metin bulunamadı.');
-    history.pushState({ view: 'oynatici' }, '');
+    push('oynatici');
     await addSermon(f.name.replace(/\.[^.]+$/, ''), d);
   } catch (err) {
     console.error(err);
@@ -486,11 +512,16 @@ $('dosya').onchange = async (e) => {
 
 let draft;
 $('yapistir').onclick = () => {
-  history.pushState({ view: 'metin' }, '');
+  push('metin');
   show('metin');
+  if (!$('alan').value && setting('taslak', '')) {
+    $('alan').value = setting('taslak', '');
+    $('alan').oninput();
+  }
   $('alan').focus();
 };
 $('alan').oninput = () => {
+  setSetting('taslak', $('alan').value);
   draft = JSON.parse(vaazPaginate($('alan').value));
   const n = draft.pages.length;
   $('ozet').textContent = n ? `${n} sayfa, vaaz üslubuyla yaklaşık ${minutes(draft.seconds)}` : '\u00a0';
@@ -501,6 +532,7 @@ $('kaydet').onclick = async () => {
   try {
     await addSermon(draft.title, draft);
     $('alan').value = '';
+    setSetting('taslak', '');
     $('ozet').textContent = '\u00a0';
   } catch (err) {
     console.error(err);
@@ -520,12 +552,12 @@ $('hizlar').append(...SPEEDS.map((v) => {
 $('oynat').onclick = () => (want ? pause() : play());
 $('onceki').onclick = () => changePage(-1);
 $('sonraki').onclick = () => changePage(1);
-for (const b of document.querySelectorAll('.geri')) b.onclick = () => history.back();
+for (const b of document.querySelectorAll('.geri')) b.onclick = () => (useHistory ? history.back() : show('liste'));
 window.onpopstate = (e) => {
   const view = e.state?.view;
   show(view === 'metin' || (view === 'oynatici' && sermon) ? view : 'liste');
 };
-history.replaceState(null, '');
+if (useHistory) history.replaceState(null, '');
 show('liste');
 
 if ('serviceWorker' in navigator && !window.tekDosyaWorker) {
