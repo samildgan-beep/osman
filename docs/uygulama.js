@@ -530,30 +530,96 @@ function renderVoice() {
 }
 $('ses').onclick = () => askVoice();
 
+let library = [];
+let group = null; // seçili grup, null: tümü
+
 async function renderList() {
   renderVoice();
-  const all = await request('vaaz', 'readonly', (o) => o.getAll());
-  all.sort((a, b) => b.id - a.id);
-  $('bos').hidden = all.length > 0;
-  $('vaazlar').replaceChildren(...all.map((s) => {
+  library = await request('vaaz', 'readonly', (o) => o.getAll());
+  library.sort((a, b) => b.id - a.id);
+  drawList();
+}
+
+/** Büyük/küçük harf, şapka, hareke ve ı/i farkı aramayı etkilemez. */
+const fold = (t) => t.toLocaleLowerCase('tr').normalize('NFD').replace(/[\p{M}\u0640'’‘]/gu, '')
+  .replaceAll('ı', 'i').replaceAll('ٱ', 'ا').replaceAll('ى', 'ي').replace(/\s+/g, ' ').trim();
+const groups = () => [...new Set(library.map((s) => s.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'));
+
+function chip(text, pressed, onclick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'secim';
+  b.textContent = text;
+  b.setAttribute('aria-pressed', pressed);
+  b.onclick = onclick;
+  return b;
+}
+
+function drawList() {
+  const names = groups();
+  if (!names.includes(group)) group = null;
+  $('bos').hidden = library.length > 0;
+  $('bul').hidden = !library.length;
+  $('gruplar').hidden = !names.length;
+  $('gruplar').replaceChildren(...[null, ...names].map((g) => chip(g ?? 'Tümü', g === group, () => { group = g; drawList(); })));
+  const q = fold($('ara').value);
+  const found = [];
+  for (const s of library) {
+    if (group && s.group !== group) continue;
+    if (!q || fold(`${s.title} ${s.group ?? ''}`).includes(q)) { found.push([s]); continue; }
+    const page = s.pages.findIndex((p) => fold(p.join(' ')).includes(q));
+    if (page >= 0) found.push([s, page]);
+  }
+  $('yok').hidden = !library.length || found.length > 0;
+  $('vaazlar').replaceChildren(...found.map(([s, page]) => {
     const li = document.createElement('li');
     const open = document.createElement('button');
     open.className = 'ac';
     const b = document.createElement('b');
     b.textContent = s.title;
     const small = document.createElement('small');
-    small.textContent = `${s.pages.length} sayfa, yaklaşık ${minutes(s.seconds)}`;
+    small.textContent = [
+      page === undefined ? '' : `${page + 1}. sayfada geçiyor`, group ? '' : s.group,
+      `${s.pages.length} sayfa, yaklaşık ${minutes(s.seconds)}`,
+    ].filter(Boolean).join(' · ');
     open.append(b, small);
     open.onclick = () => { push('oynatici'); openSermon(sermon?.id === s.id ? sermon : s); };
-    const del = document.createElement('button');
-    del.className = 'sil';
-    del.textContent = 'Sil';
-    del.setAttribute('aria-label', `${s.title} vaazını sil`);
-    del.onclick = () => askDelete(s);
+    const edit = document.createElement('button');
+    edit.className = 'duzenle';
+    edit.textContent = 'Düzenle';
+    edit.setAttribute('aria-label', `${s.title} vaazını düzenle`);
+    edit.onclick = () => editSermon(s);
     li.classList.toggle('calan', want && sermon?.id === s.id);
-    li.append(open, del);
+    li.append(open, edit);
     return li;
   }));
+}
+$('ara').oninput = drawList;
+
+function editSermon(s) {
+  const d = $('duzen');
+  const input = $('grup-adi');
+  d.querySelector('p').textContent = s.title;
+  input.value = s.group ?? '';
+  const draw = () => {
+    const now = input.value.trim();
+    $('grup-sec').replaceChildren(...groups().map((g) => chip(g, g === now, () => { input.value = g === now ? '' : g; draw(); })));
+  };
+  input.oninput = draw;
+  draw();
+  $('grup-kaydet').onclick = async () => {
+    // Çalan vaazın kaldığı yer eski kopyayla ezilmesin.
+    const target = sermon?.id === s.id ? sermon : s;
+    const name = input.value.trim().replace(/\s+/g, ' ');
+    target.group = groups().find((g) => fold(g) === fold(name)) ?? name;
+    d.close();
+    try { await saveSermon(target); } catch (err) { console.error(err); toast('Kaydedilemedi.'); }
+    renderList();
+  };
+  input.onkeydown = (e) => { if (e.key === 'Enter') $('grup-kaydet').click(); };
+  $('vazgec').onclick = () => d.close();
+  $('vaaz-sil').onclick = () => { d.close(); askDelete(s); };
+  d.showModal();
 }
 
 function askDelete(s) {
@@ -584,7 +650,7 @@ function show(view) {
 
 async function addSermon(title, d) {
   const short = title.length <= 60 ? title : title.slice(0, Math.max(20, title.lastIndexOf(' ', 57))) + '…';
-  const s = { id: Date.now(), title: short, pages: d.pages, seconds: d.seconds };
+  const s = { id: Date.now(), title: short, pages: d.pages, seconds: d.seconds, group: group ?? '' };
   await saveSermon(s);
   navigator.storage?.persist?.().catch(() => {});
   push('oynatici', true);

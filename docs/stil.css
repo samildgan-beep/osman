@@ -43,7 +43,7 @@ footer { padding: 12px 20px 4px; flex: none; }
 #vaazlar b { display: block; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 #vaazlar .calan b { color: var(--ana); }
 #vaazlar small { font-size: 15px; color: var(--soluk); }
-#vaazlar .sil { min-width: 64px; min-height: 48px; color: var(--soluk); font-size: 15px; }
+#vaazlar .duzenle { min-width: 64px; min-height: 48px; padding: 0 20px 0 12px; color: var(--soluk); font-size: 15px; }
 #bos { flex: 1; overflow-y: auto; padding: 12px 24px; }
 #bos h2 { margin: 0 0 12px; font-size: 18px; }
 #bos ol { margin: 0; padding-left: 22px; }
@@ -96,3 +96,17 @@ dialog button { min-height: 48px; padding: 0 16px; font-weight: 600; color: var(
 #ses-sec button { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; border-radius: 12px; background: var(--yuzey); }
 #ses-sec i { font-style: normal; font-weight: 400; color: var(--yazi); }
 #ses-sec button[aria-pressed=true] { outline: 2px solid var(--ana); }
+input:not([type=file]) { width: 100%; min-height: 48px; padding: 0 16px; border: 1px solid var(--soluk); border-radius: 14px; background: none; color: inherit; font: inherit; }
+input::placeholder { color: var(--soluk); opacity: 1; }
+#bul { flex: none; padding: 4px 20px 8px; }
+#gruplar { display: flex; gap: 8px; margin: 10px -20px 0; padding: 0 20px 4px; overflow-x: auto; scrollbar-width: none; }
+#gruplar .secim, #grup-sec .secim { flex: none; width: auto; min-width: 48px; height: auto; min-height: 44px; padding: 0 16px; }
+#yok { flex: 1; margin: 0; padding: 24px 20px; color: var(--soluk); }
+#vaazlar:empty { display: none; }
+#duzen { width: 320px; }
+#duzen label { display: block; margin: 16px 0 8px; font-weight: 600; }
+#grup-sec { display: flex; flex-wrap: wrap; gap: 8px; max-height: 210px; overflow-y: auto; margin-bottom: 10px; }
+#grup-sec:empty { display: none; }
+#duzen .secenek { margin-top: 18px; }
+#duzen .secenek button { padding: 0 12px; }
+#vaaz-sil { margin-right: auto; color: var(--hata) !important; }

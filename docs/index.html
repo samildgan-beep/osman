@@ -16,7 +16,12 @@
 <body>
 <main id="liste">
   <header><h1>Vaazlarım</h1><button id="ses" hidden></button></header>
+  <div id="bul" hidden>
+    <input id="ara" type="search" placeholder="Vaazlarda ara" aria-label="Vaazlarda ara" autocomplete="off" enterkeyhint="search">
+    <nav id="gruplar" aria-label="Gruplar"></nav>
+  </div>
   <ul id="vaazlar"></ul>
+  <p id="yok" hidden>Aramaya uyan vaaz yok.</p>
   <section id="bos" hidden>
     <h2>Nasıl kullanılır?</h2>
     <ol>
@@ -65,6 +70,12 @@
   <h3>Hafif ses</h3>
   <p>Eski telefonlar için de uygun.</p>
   <button value="hafif"><b>Hafif M2</b><i></i></button>
+</dialog>
+<dialog id="duzen"><h2>Vaazı düzenle</h2><p></p>
+  <label for="grup-adi">Grup</label>
+  <div id="grup-sec"></div>
+  <input id="grup-adi" maxlength="30" placeholder="Yeni grup, örneğin Cuma" autocomplete="off">
+  <div class="secenek"><button id="vaaz-sil">Sil</button><button id="vazgec">Vazgeç</button><button id="grup-kaydet">Kaydet</button></div>
 </dialog>
 <dialog id="sil"><h2>Vaaz silinsin mi?</h2><p></p><div class="secenek"><button value="">Vazgeç</button><button value="evet">Sil</button></div></dialog>
 <div id="bildirim" role="alert" hidden></div>
