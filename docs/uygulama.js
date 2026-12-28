@@ -747,10 +747,11 @@ $('ekle').hidden = !useHistory || installed;
 $('ekle').querySelector('span').textContent = /iPhone|iPad/.test(navigator.userAgent)
   ? 'Safari\'de Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokunun ve uygulamayı oradan açın.'
   : 'Tarayıcı menüsünden “Ana ekrana ekle”yi seçin ve uygulamayı oradan açın.';
-// iPhone kendisi kurulum önermez; kapatılan hatırlatma bir hafta sonra yeniden çıkar.
+// iPhone kendisi kurulum önermez, eklendiğini Safari'ye de bildirmez; kapatılan hatırlatma bir hafta sonra yeniden çıkar.
 $('kur').hidden = !useHistory || installed || !/iPhone/.test(navigator.userAgent)
-  || Date.now() - setting('kur-kapandi', 0) < 7 * 864e5;
+  || setting('kur-eklendi', false) || Date.now() - setting('kur-kapandi', 0) < 7 * 864e5;
 $('kur-kapat').onclick = () => { $('kur').hidden = true; setSetting('kur-kapandi', Date.now()); };
+$('kur-tamam').onclick = () => { $('kur').hidden = true; setSetting('kur-eklendi', true); };
 if (useHistory) history.replaceState(null, '');
 show('liste');
 

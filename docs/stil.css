@@ -118,3 +118,4 @@ input::placeholder { color: var(--soluk); opacity: 1; }
 #kur svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #kur li svg { vertical-align: -4px; color: var(--ana); }
 #kur-kapat { position: absolute; top: 10px; right: 8px; display: grid; place-items: center; width: 48px; height: 48px; }
+#kur-tamam { display: block; width: 100%; min-height: 44px; margin-top: 10px; border-radius: 22px; background: var(--yuzey); font-size: 16px; font-weight: 600; }
