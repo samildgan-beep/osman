@@ -15,14 +15,14 @@
 </head>
 <body>
 <main id="liste">
-  <header><h1>Vaazlarım</h1></header>
+  <header><h1>Vaazlarım</h1><button id="ses" hidden></button></header>
   <ul id="vaazlar"></ul>
   <section id="bos" hidden>
     <h2>Nasıl kullanılır?</h2>
     <ol>
       <li id="ekle"><b>Ana ekrana ekleyin.</b> <span></span></li>
       <li><b>Vaazı ekleyin.</b> Aşağıdan PDF ya da Word dosyasını seçin ya da metni yapıştırın.</li>
-      <li><b>Oynatın.</b> İlk seferde ses iner (145 MB), Wi-Fi kullanın. Okumayı başlatmak için sayfa numarasına da dokunabilirsiniz.</li>
+      <li><b>Oynatın.</b> İlk seferde ses iner, Wi-Fi kullanın. Okumayı başlatmak için sayfa numarasına da dokunabilirsiniz.</li>
       <li><b>Hazır olmasını bekleyin.</b> “Vaazın tamamı hazır” yazınca her hızda kesintisiz çalar.</li>
     </ol>
     <p>Ücretsizdir, hesap gerekmez. Metinleriniz telefonunuzdan çıkmaz.</p>
@@ -55,6 +55,10 @@
   </div>
 </main>
 
+<dialog id="ses-sec"><h2>Hangi sesle okunsun?</h2>
+  <button value="dogal"><b>Doğal ses</b><small>Daha akıcı. Bir kez 920 MB iner, yeni telefonlar için.</small></button>
+  <button value="hafif"><b>Hafif ses</b><small>Bir kez 145 MB iner, her telefonda çalışır.</small></button>
+</dialog>
 <dialog id="sil"><h2>Vaaz silinsin mi?</h2><p></p><div class="secenek"><button value="">Vazgeç</button><button value="evet">Sil</button></div></dialog>
 <div id="bildirim" role="alert" hidden></div>
 <script src="metin.js"></script>

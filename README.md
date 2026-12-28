@@ -37,3 +37,10 @@ iOS çıktısı imzasızdır; telefona kurmadan önce imzalanması gerekir.
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) ile telefonda çalışır.
 Modelin lisansı (OpenRAIL-M): `assets/voice/LICENSE`. Sesi değiştirmek için
 `lib/speech/supertonic_speech.dart` içindeki `_voice` ve `_version` değerleri.
+
+## Sitedeki doğal ses
+
+Sitede iki ses var. **Doğal ses** ZONOS3-Mini modelidir (Zyphra; model Apache-2.0, tarayıcı motoru MIT), WebGPU ister ve
+ilk seferde yaklaşık 920 MB iner. WebGPU olmayan ya da belleği yetmeyen telefonlarda **hafif ses** (Supertonic 3, 145 MB)
+kullanılır. Motorun kaynağı `tool/dogal_ses.ts`; `docs/dogal/ses-dogal.js` dosyasını `tool/dogal_derle.sh` üretir.
+`docs/dogal/m2.f32` okuyucunun ses kimliğidir.

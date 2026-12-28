@@ -89,3 +89,7 @@ dialog h2 { margin: 0; font-size: 19px; }
 dialog .secenek { display: flex; justify-content: flex-end; gap: 8px; }
 dialog button { min-height: 48px; padding: 0 16px; font-weight: 600; color: var(--ana); }
 #bildirim { position: fixed; inset: auto 20px calc(90px + env(safe-area-inset-bottom)); max-width: 440px; margin: auto; padding: 14px 18px; border-radius: 12px; background: var(--yazi); color: var(--zemin); text-align: center; }
+#ses { position: absolute; right: 8px; min-height: 44px; padding: 0 12px; font-weight: 600; color: var(--ana); white-space: nowrap; }
+#ses-sec button { display: block; width: 100%; margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--yuzey); text-align: left; }
+#ses-sec small { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--yazi); }
+#ses-sec button[aria-pressed=true] { outline: 2px solid var(--ana); }

@@ -1,0 +1,82 @@
+// Doğal ses motoru (ZONOS3-Mini, WebGPU). ses-worker.js ile aynı mesajları konuşur.
+// Derleme: tool/dogal_derle.sh. "zonos" kısaltması Zyphra/ZONOS3-Mini deposundaki servers/web/src klasörüdür (MIT).
+/// <reference lib="webworker" />
+import { runJob, planGenerate } from 'zonos/api/generate';
+import type { Engine } from 'zonos/api/engine';
+import { Backbone } from 'zonos/backbone';
+import { Gpu, initGpu } from 'zonos/gpu/device';
+import { batchProgress, loadModel } from 'zonos/gpu/weights';
+import { modelHp } from 'zonos/prompt';
+import { LocalSpecSink } from 'zonos/spec-sink';
+import { createTokenizer } from 'zonos/tokenizer';
+import { ZacStream } from 'zonos/zac';
+// @ts-ignore
+import { tighten } from '../docs/sessizlik.js';
+
+declare const self: DedicatedWorkerGlobalScope;
+const BASE = 'https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/web/';
+const RATE = 44100;
+const SEED = 1; // her parçada aynı ses rengi
+
+let lost = '';
+let loading: Promise<{ engine: Engine; voice: Float32Array }> | undefined;
+
+async function load() {
+  const gpu = new Gpu(await initGpu((m) => (lost = m)));
+  const progress = await batchProgress(BASE, ['backbone', 'zac'], (p) =>
+    p.loaded < p.total && self.postMessage({ type: 'download', percent: Math.floor((p.loaded / p.total) * 100) }));
+  const weights = await loadModel(gpu, BASE, 'backbone', progress);
+  const codecWeights = await loadModel(gpu, BASE, 'zac', progress);
+  self.postMessage({ type: 'loading' });
+  const voice = new Float32Array(await (await fetch(new URL('m2.f32', self.location.href))).arrayBuffer());
+  const zac = await ZacStream.create(gpu, codecWeights, (p) => new LocalSpecSink(p));
+  const engine: Engine = {
+    hp: modelHp(weights.meta), modelFile: '', backbone: new Backbone(gpu, weights, []), tokenizer: createTokenizer(),
+    decoders: [{ id: 'keep2_plain', checkpoint: '', headroomDb: Number(codecWeights.meta.headroom_db ?? 3), codec: async () => zac }],
+    steer: null, controlsDoc: null, laci: new Map(), voices: [], edit: null,
+    embedSpeaker: () => Promise.reject(new Error('yok')), encodeReference: () => Promise.reject(new Error('yok')),
+  };
+  return { engine, voice };
+}
+
+async function speak({ engine, voice }: { engine: Engine; voice: Float32Array }, lang: string, text: string) {
+  const speakers = {
+    checkpointModes: () => ['embedding'],
+    resolveRequest: async () => ({ mode: 'embedding', codes: null, embedding: voice }),
+  } as unknown as Parameters<typeof planGenerate>[1];
+  const body = { text, language: lang, seed: SEED, stream: false, max_tokens: 15 * (6 + Math.ceil(text.length / 5)) };
+  const plan = await planGenerate(engine, speakers, body, null, undefined);
+  const parts: Float32Array[] = [];
+  await runJob(engine, plan, (pcm) => parts.push(pcm.slice()), () => false);
+  const out = new Float32Array(parts.reduce((a, p) => a + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  if (lost) throw new Error(lost);
+  if (!out.length) throw new Error('ses üretilemedi');
+  return out;
+}
+
+async function synthesize(segments: { lang: string; text: string; pause: number }[]) {
+  loading ??= load();
+  const e = await loading;
+  self.postMessage({ type: 'ready' });
+  const pieces: Float32Array[] = [];
+  for (const s of segments) pieces.push(tighten(await speak(e, s.lang, s.text), RATE), new Float32Array(Math.floor((RATE * s.pause) / 1000)));
+  const pcm = new Int16Array(pieces.reduce((a, p) => a + p.length, 0));
+  let at = 0;
+  for (const p of pieces) for (const v of p) pcm[at++] = Math.max(-1, Math.min(1, v)) * 32767;
+  return pcm;
+}
+
+let queue = Promise.resolve();
+self.onmessage = ({ data }) => {
+  queue = queue.then(async () => {
+    try {
+      const pcm = await synthesize(data.segments);
+      self.postMessage({ type: 'audio', id: data.id, pcm: pcm.buffer }, [pcm.buffer]);
+    } catch (err) {
+      console.error(err);
+      self.postMessage({ type: 'error', id: data.id, message: String(err) });
+    }
+  });
+};

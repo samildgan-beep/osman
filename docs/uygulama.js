@@ -1,7 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const RATE = 44100;
-const VOICE_VERSION = 'm2-2';
+const VOICES = {
+  // version: ses ayarı değişince artırılır, eski ayarla hazırlanmış sesler silinir.
+  dogal: { version: 'dogal-1', script: 'dogal/ses-dogal.js', size: '920 MB', ready: 'dogal-hazir' },
+  hafif: { version: 'm2-2', script: 'ses-worker.js', size: '145 MB', ready: 'ses-hazir' },
+};
 const MAX_JOIN_SECONDS = 600;
 
 // ------------------------------------------------------------------- kayıtlar
@@ -67,6 +71,56 @@ function toast(text) {
 
 // ---------------------------------------------------------------- seslendirme
 
+// Doğal ses WebGPU ister; olmayan telefonda hafif ses kullanılır.
+const canNatural = !window.tekDosyaWorker && !!(await navigator.gpu?.requestAdapter().catch(() => null))
+  && !!globalThis.caches;
+let voice = canNatural ? setting('ses-turu', null) : 'hafif'; // null: henüz seçilmedi
+// Doğal ses açılırken sayfa iki kez kapanmışsa telefonun belleği yetmiyordur.
+const TRY = 'dogal-deneme';
+if (voice === 'dogal' && setting(TRY, 0) >= 2) {
+  chooseVoice('hafif');
+  toast('Doğal ses bu telefona ağır geldi, hafif sese geçildi.');
+}
+let failures = 0; // doğal seste art arda hata
+
+function chooseVoice(name) {
+  voice = name;
+  setSetting('ses-turu', name);
+  setSetting(TRY, 0);
+}
+
+/** Açık vaaz varken ses değişince hazır sesleri bırakıp yenisiyle baştan hazırlar. */
+function switchVoice(name) {
+  if (voice === name) return;
+  chooseVoice(name);
+  failures = 0;
+  stopWorker('ses değişti');
+  if (!sermon) return;
+  const s = sermon;
+  const resume = want;
+  sermon = null;
+  openSermon(s).then(() => { if (resume) play(); });
+}
+
+function stopWorker(reason) {
+  for (const w of waiting.values()) w.fail(new Error(reason));
+  waiting.clear();
+  worker?.terminate();
+  worker = undefined;
+  voiceState = '';
+}
+
+function askVoice(then) {
+  const d = $('ses-sec');
+  d.returnValue = '';
+  for (const b of d.querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', b.value === voice);
+    // Çalma, telefonun izin vermesi için doğrudan dokunuşun içinde başlar.
+    b.onclick = () => { d.close(); switchVoice(b.value); then?.(); renderVoice(); };
+  }
+  d.showModal();
+}
+
 let worker;
 let nextId = 0;
 const waiting = new Map();
@@ -75,28 +129,27 @@ let voicePercent = 0;
 
 function synthesize(segments) {
   if (!worker) {
-    worker = window.tekDosyaWorker?.() ?? new Worker('ses-worker.js', { type: 'module' });
+    worker = window.tekDosyaWorker?.() ?? new Worker(VOICES[voice].script, { type: 'module' });
+    if (voice === 'dogal') setSetting(TRY, setting(TRY, 0) + 1);
     worker.onmessage = ({ data }) => {
       if (data.type === 'audio' || data.type === 'error') {
         const w = waiting.get(data.id);
         waiting.delete(data.id);
+        if (voice === 'dogal') setSetting(TRY, 0);
         data.type === 'audio' ? w?.ok(data.pcm) : w?.fail(new Error(data.message));
         return;
       }
       voiceState = data.type;
       voicePercent = data.percent ?? 0;
       if (data.type === 'ready') {
-        setSetting('ses-hazir', true);
+        setSetting(VOICES[voice].ready, true);
         // PDF okuyucu da internetsiz kullanım için önbelleğe girsin.
         if (useHistory) for (const u of ['pdf-oku.js', 'pdf/pdf.min.mjs', 'pdf/pdf.worker.min.mjs']) fetch(u).catch(() => {});
       }
       renderStatus();
     };
     worker.onerror = (e) => {
-      for (const w of waiting.values()) w.fail(new Error(e.message || 'ses motoru açılamadı'));
-      waiting.clear();
-      worker.terminate();
-      worker = undefined;
+      stopWorker(e.message || 'ses motoru açılamadı');
     };
   }
   return new Promise((ok, fail) => {
@@ -155,7 +208,8 @@ async function openSermon(s) {
     preparing = false;
     show('oynatici');
     render();
-    if (s.voice === VOICE_VERSION) {
+    const version = VOICES[voice]?.version;
+    if (s.voice && s.voice === version) {
       const keys = await request('ses', 'readonly', (o) => o.getAllKeys(audioRange(s.id)));
       const blobs = await request('ses', 'readonly', (o) => o.getAll(audioRange(s.id)));
       if (id !== run) return;
@@ -165,12 +219,12 @@ async function openSermon(s) {
       await request('ses', 'readwrite', (o) => o.delete(audioRange(s.id)));
       if (id !== run) return;
     }
-    s.voice = VOICE_VERSION;
+    if (version) s.voice = version;
     s.opened = Date.now();
     saveSermon(s).catch(() => {});
     trimAudio();
     // Ses daha önce indirildiyse beklemeden hazırlamaya başla.
-    if (setting('ses-hazir', false)) prepare();
+    if (voice && setting(VOICES[voice].ready, false)) prepare();
     render();
   } else {
     show('oynatici');
@@ -209,6 +263,7 @@ async function prepare() {
       if (i < 0) break;
       const pcm = await synthesize(parts[i].segments);
       if (id !== run) return;
+      failures = 0;
       clips[i] = new Blob([pcm]);
       const key = [sermon.id, i];
       request('ses', 'readwrite', (o) => o.put(clips[i], key)).catch(() => {});
@@ -218,6 +273,14 @@ async function prepare() {
   } catch (err) {
     if (id !== run) return;
     console.error(err);
+    if (voice === 'dogal') stopWorker('yeniden');
+    if (voice === 'dogal' && navigator.onLine && !/fetch|indirme|network|load failed/i.test(err.message)) {
+      // Kilitli ekranda telefon grafik birimini kapatabilir: önce yeniden dener, olmazsa hafif sese geçer.
+      preparing = false;
+      if (++failures < 3) return whenVisible(() => { if (id === run) prepare(); });
+      toast('Doğal ses bu telefonda çalışmadı, hafif sese geçildi.');
+      return switchVoice('hafif');
+    }
     error = navigator.onLine || voiceState === 'ready'
       ? 'Ses hazırlanamadı. Tekrar denemek için oynat tuşuna basın.'
       : 'Sesin ilk kez indirilmesi için internet gerekiyor.';
@@ -226,6 +289,16 @@ async function prepare() {
     if (id === run) { preparing = false; render(); }
   }
 }
+
+function whenVisible(f) {
+  if (!document.hidden) return setTimeout(f, 500);
+  document.addEventListener('visibilitychange', () => whenVisible(f), { once: true });
+}
+// Yükleme sürerken sayfayı kullanıcı kapatırsa bu bir çökme sayılmaz.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && voice === 'dogal' && setting(TRY, 0)) setSetting(TRY, 0);
+});
+addEventListener('pagehide', () => { if (setting(TRY, 0)) setSetting(TRY, 0); });
 
 /** Sıradaki hazır parçaları tek dosyada birleştirip çalar; arka planda da
  *  kesilmesin diye dosya değişimi olabildiğince seyrek olur. */
@@ -283,6 +356,7 @@ function applySpeed() {
 
 function play() {
   if (!parts.length) return toast('Bu vaazda okunacak metin yok.');
+  if (!voice) return askVoice(play);
   if (finished) { finished = false; current = 0; }
   want = true;
   error = '';
@@ -297,6 +371,7 @@ function pause() {
 function playFrom(page, paragraph = 0) {
   const i = find(page, paragraph);
   if (i < 0) return;
+  if (!voice) return askVoice(() => playFrom(page, paragraph));
   current = i;
   finished = false;
   want = true;
@@ -434,12 +509,20 @@ function renderStatus() {
   else if (preparing && voiceState !== 'ready') text = 'Ses açılıyor';
   else if (preparing) text = `Vaaz hazırlanıyor: %${Math.floor((ready / total) * 100)}`;
   else if (ready === total && total) text = db && useHistory ? 'Vaazın tamamı hazır, internetsiz de çalar' : 'Vaazın tamamı hazır';
-  else if (!setting('ses-hazir', false)) text = 'İlk çalmada ses indirilir (145 MB), Wi-Fi önerilir';
+  else if (voice && !setting(VOICES[voice].ready, false)) text = `İlk çalmada ses indirilir (${VOICES[voice].size}), Wi-Fi önerilir`;
+  else if (!voice) text = 'İlk çalmada ses indirilir, Wi-Fi önerilir';
   $('durum').textContent = text;
   $('durum').classList.toggle('hata', !!error);
 }
 
+function renderVoice() {
+  $('ses').hidden = !canNatural || !voice;
+  $('ses').textContent = `Ses: ${voice === 'dogal' ? 'Doğal' : 'Hafif'}`;
+}
+$('ses').onclick = () => askVoice();
+
 async function renderList() {
+  renderVoice();
   const all = await request('vaaz', 'readonly', (o) => o.getAll());
   all.sort((a, b) => b.id - a.id);
   $('bos').hidden = all.length > 0;
