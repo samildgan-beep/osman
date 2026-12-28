@@ -76,11 +76,11 @@ function toast(text) {
 
 // ---------------------------------------------------------------- seslendirme
 
-// Doğal ses WebGPU ister; olmayan telefonda hafif ses kullanılır.
+// Doğal ses WebGPU ister; olmayan telefonda yalnızca hafif ses seçilebilir.
 const canNatural = !window.tekDosyaWorker && !!(await navigator.gpu?.requestAdapter().catch(() => null))
   && !!globalThis.caches;
-let voice = canNatural ? setting('ses-turu', null) : 'hafif'; // null: henüz seçilmedi
-if (!VOICES[voice]) voice = null;
+let voice = window.tekDosyaWorker ? 'hafif' : setting('ses-turu', null); // null: henüz seçilmedi
+if (!VOICES[voice] || (VOICES[voice].natural && !canNatural)) voice = null;
 const isNatural = () => !!VOICES[voice]?.natural;
 // Doğal ses açılırken sayfa iki kez kapanmışsa telefonun belleği yetmiyordur.
 const TRY = 'dogal-deneme';
@@ -120,9 +120,16 @@ function stopWorker(reason) {
 function askVoice(then) {
   const d = $('ses-sec');
   d.returnValue = '';
+  $('ses-neden').hidden = canNatural;
+  if (!canNatural) {
+    $('ses-neden').textContent = /iPhone|iPad/.test(navigator.userAgent) && !navigator.gpu
+      ? 'Bu telefonda kullanılamıyor: iOS 26 ya da üstü gerekir. Ayarlar > Genel > Yazılım Güncelleme\'den bakabilirsiniz.'
+      : 'Bu telefonun tarayıcısı doğal sesleri desteklemiyor.';
+  }
   for (const b of d.querySelectorAll('button')) {
     const v = VOICES[b.value];
     b.querySelector('i').textContent = setting(v.ready, false) ? 'indirildi' : v.size;
+    b.disabled = v.natural && !canNatural;
     b.setAttribute('aria-pressed', b.value === voice);
     // Çalma, telefonun izin vermesi için doğrudan dokunuşun içinde başlar.
     b.onclick = () => { d.close(); switchVoice(b.value); then?.(); renderVoice(); };
@@ -525,10 +532,10 @@ function renderStatus() {
 }
 
 function renderVoice() {
-  $('ses').hidden = !canNatural || !voice;
-  $('ses').textContent = `Ses: ${VOICES[voice]?.name}`;
+  $('ses').hidden = $('ses-2').hidden = !useHistory;
+  $('ses').textContent = voice ? `Ses: ${VOICES[voice].name}` : 'Ses seç';
 }
-$('ses').onclick = () => askVoice();
+$('ses').onclick = $('ses-2').onclick = () => askVoice();
 
 let library = [];
 let group = null; // seçili grup, null: tümü

@@ -89,12 +89,15 @@ dialog h2 { margin: 0; font-size: 19px; }
 dialog .secenek { display: flex; justify-content: flex-end; gap: 8px; }
 dialog button { min-height: 48px; padding: 0 16px; font-weight: 600; color: var(--ana); }
 #bildirim { position: fixed; inset: auto 20px calc(90px + env(safe-area-inset-bottom)); max-width: 440px; margin: auto; padding: 14px 18px; border-radius: 12px; background: var(--yazi); color: var(--zemin); text-align: center; }
-#ses { position: absolute; right: 8px; min-height: 44px; padding: 0 12px; font-weight: 600; color: var(--ana); white-space: nowrap; }
+#ses, #ses-2 { position: absolute; right: 8px; min-height: 44px; padding: 0 12px; font-weight: 600; color: var(--ana); white-space: nowrap; }
 #ses-sec { width: 320px; }
 #ses-sec h3 { margin: 18px 0 0; font-size: 16px; }
 #ses-sec p { margin: 2px 0 0; font-size: 14px; line-height: 1.4; color: var(--soluk); }
 #ses-sec button { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; border-radius: 12px; background: var(--yuzey); }
 #ses-sec i { font-style: normal; font-weight: 400; color: var(--yazi); }
+#ses-2 { right: 0; }
+#ses-sec button:disabled { opacity: .45; }
+#ses-sec #ses-neden { margin-top: 6px; color: var(--hata); }
 #ses-sec button[aria-pressed=true] { outline: 2px solid var(--ana); }
 input:not([type=file]) { width: 100%; min-height: 48px; padding: 0 16px; border: 1px solid var(--soluk); border-radius: 14px; background: none; color: inherit; font: inherit; }
 input::placeholder { color: var(--soluk); opacity: 1; }
@@ -110,7 +113,7 @@ input::placeholder { color: var(--soluk); opacity: 1; }
 #duzen .secenek { margin-top: 18px; }
 #duzen .secenek button { padding: 0 12px; }
 #vaaz-sil { margin-right: auto; color: var(--hata) !important; }
-#kur { position: fixed; left: 14px; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); max-width: 420px; margin: 0 auto; padding: 14px 16px; border: 1px solid var(--cizgi); border-radius: 18px; background: var(--zemin); box-shadow: 0 8px 30px rgb(0 0 0 / .22); }
+#kur { position: relative; flex: none; margin: 8px 14px 0; padding: 14px 16px; border: 1px solid var(--cizgi); border-radius: 18px; background: var(--zemin); box-shadow: 0 2px 14px rgb(0 0 0 / .14); }
 #kur img { float: left; width: 40px; height: 40px; margin-right: 12px; border-radius: 9px; }
 #kur h2 { margin: 0 40px 0 0; font-size: 17px; line-height: 40px; }
 #kur ol { clear: both; margin: 0; padding: 10px 0 0 22px; font-size: 16px; line-height: 1.45; }
