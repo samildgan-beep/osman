@@ -1,10 +1,15 @@
 const $ = (id) => document.getElementById(id);
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const RATE = 44100;
+// Doğal seslerin hepsi aynı modeli kullanır; model bir kez iner.
+const NATURAL = { natural: true, size: '920 MB', ready: 'dogal-hazir' };
 const VOICES = {
   // version: ses ayarı değişince artırılır, eski ayarla hazırlanmış sesler silinir.
-  dogal: { version: 'dogal-1', script: 'dogal/ses-dogal.js', size: '920 MB', ready: 'dogal-hazir' },
-  hafif: { version: 'm2-2', script: 'ses-worker.js', size: '145 MB', ready: 'ses-hazir' },
+  dogal: { ...NATURAL, name: 'Doğal M2', version: 'dogal-1', script: 'dogal/ses-dogal.js?ses=m2.f32' },
+  rodrigo: { ...NATURAL, name: 'Rodrigo', version: 'rodrigo-1', script: 'dogal/ses-dogal.js?ses=rodrigo.i16' },
+  thaddeus: { ...NATURAL, name: 'Thaddeus', version: 'thaddeus-1', script: 'dogal/ses-dogal.js?ses=thaddeus.i16' },
+  arjun: { ...NATURAL, name: 'Arjun', version: 'arjun-1', script: 'dogal/ses-dogal.js?ses=arjun.i16' },
+  hafif: { name: 'Hafif M2', version: 'm2-2', script: 'ses-worker.js', size: '145 MB', ready: 'ses-hazir' },
 };
 const MAX_JOIN_SECONDS = 600;
 
@@ -75,9 +80,11 @@ function toast(text) {
 const canNatural = !window.tekDosyaWorker && !!(await navigator.gpu?.requestAdapter().catch(() => null))
   && !!globalThis.caches;
 let voice = canNatural ? setting('ses-turu', null) : 'hafif'; // null: henüz seçilmedi
+if (!VOICES[voice]) voice = null;
+const isNatural = () => !!VOICES[voice]?.natural;
 // Doğal ses açılırken sayfa iki kez kapanmışsa telefonun belleği yetmiyordur.
 const TRY = 'dogal-deneme';
-if (voice === 'dogal' && setting(TRY, 0) >= 2) {
+if (isNatural() && setting(TRY, 0) >= 2) {
   chooseVoice('hafif');
   toast('Doğal ses bu telefona ağır geldi, hafif sese geçildi.');
 }
@@ -114,6 +121,8 @@ function askVoice(then) {
   const d = $('ses-sec');
   d.returnValue = '';
   for (const b of d.querySelectorAll('button')) {
+    const v = VOICES[b.value];
+    b.querySelector('i').textContent = setting(v.ready, false) ? 'indirildi' : v.size;
     b.setAttribute('aria-pressed', b.value === voice);
     // Çalma, telefonun izin vermesi için doğrudan dokunuşun içinde başlar.
     b.onclick = () => { d.close(); switchVoice(b.value); then?.(); renderVoice(); };
@@ -130,12 +139,12 @@ let voicePercent = 0;
 function synthesize(segments) {
   if (!worker) {
     worker = window.tekDosyaWorker?.() ?? new Worker(VOICES[voice].script, { type: 'module' });
-    if (voice === 'dogal') setSetting(TRY, setting(TRY, 0) + 1);
+    if (isNatural()) setSetting(TRY, setting(TRY, 0) + 1);
     worker.onmessage = ({ data }) => {
       if (data.type === 'audio' || data.type === 'error') {
         const w = waiting.get(data.id);
         waiting.delete(data.id);
-        if (voice === 'dogal') setSetting(TRY, 0);
+        if (isNatural()) setSetting(TRY, 0);
         data.type === 'audio' ? w?.ok(data.pcm) : w?.fail(new Error(data.message));
         return;
       }
@@ -273,8 +282,8 @@ async function prepare() {
   } catch (err) {
     if (id !== run) return;
     console.error(err);
-    if (voice === 'dogal') stopWorker('yeniden');
-    if (voice === 'dogal' && navigator.onLine && !/fetch|indirme|network|load failed/i.test(err.message)) {
+    if (isNatural()) stopWorker('yeniden');
+    if (isNatural() && navigator.onLine && !/fetch|indirme|network|load failed/i.test(err.message)) {
       // Kilitli ekranda telefon grafik birimini kapatabilir: önce yeniden dener, olmazsa hafif sese geçer.
       preparing = false;
       if (++failures < 3) return whenVisible(() => { if (id === run) prepare(); });
@@ -296,7 +305,7 @@ function whenVisible(f) {
 }
 // Yükleme sürerken sayfayı kullanıcı kapatırsa bu bir çökme sayılmaz.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && voice === 'dogal' && setting(TRY, 0)) setSetting(TRY, 0);
+  if (document.hidden && isNatural() && setting(TRY, 0)) setSetting(TRY, 0);
 });
 addEventListener('pagehide', () => { if (setting(TRY, 0)) setSetting(TRY, 0); });
 
@@ -517,7 +526,7 @@ function renderStatus() {
 
 function renderVoice() {
   $('ses').hidden = !canNatural || !voice;
-  $('ses').textContent = `Ses: ${voice === 'dogal' ? 'Doğal' : 'Hafif'}`;
+  $('ses').textContent = `Ses: ${VOICES[voice]?.name}`;
 }
 $('ses').onclick = () => askVoice();
 

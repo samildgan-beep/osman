@@ -18,8 +18,11 @@ const BASE = 'https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2
 const RATE = 44100;
 const SEED = 1; // her parçada aynı ses rengi
 
+/** Okuyucu ya örnek ses kodlarıyla ya da yalnızca ses kimliğiyle (M2) tanımlanır. */
+type Voice = { mode: string; codes: Int32Array | null; embedding: Float32Array | null };
+
 let lost = '';
-let loading: Promise<{ engine: Engine; voice: Float32Array }> | undefined;
+let loading: Promise<{ engine: Engine; voice: Voice }> | undefined;
 
 async function load() {
   const gpu = new Gpu(await initGpu((m) => (lost = m)));
@@ -28,7 +31,14 @@ async function load() {
   const weights = await loadModel(gpu, BASE, 'backbone', progress);
   const codecWeights = await loadModel(gpu, BASE, 'zac', progress);
   self.postMessage({ type: 'loading' });
-  const voice = new Float32Array(await (await fetch(new URL('m2.f32', self.location.href))).arrayBuffer());
+  // Dosya adını sayfa verir: .i16 = 15 Hz ses kodları [kare][10], .f32 = 192 sayılık ses kimliği.
+  const name = new URLSearchParams(self.location.search).get('ses');
+  const res = await fetch(new URL(`${name}`, self.location.href));
+  if (!res.ok) throw new Error('indirme ' + res.status);
+  const data = await res.arrayBuffer();
+  const voice: Voice = name!.endsWith('.f32')
+    ? { mode: 'embedding', codes: null, embedding: new Float32Array(data) }
+    : { mode: 'reference', codes: Int32Array.from(new Int16Array(data)), embedding: null };
   const zac = await ZacStream.create(gpu, codecWeights, (p) => new LocalSpecSink(p));
   const engine: Engine = {
     hp: modelHp(weights.meta), modelFile: '', backbone: new Backbone(gpu, weights, []), tokenizer: createTokenizer(),
@@ -39,10 +49,10 @@ async function load() {
   return { engine, voice };
 }
 
-async function speak({ engine, voice }: { engine: Engine; voice: Float32Array }, lang: string, text: string) {
+async function speak({ engine, voice }: { engine: Engine; voice: Voice }, lang: string, text: string) {
   const speakers = {
-    checkpointModes: () => ['embedding'],
-    resolveRequest: async () => ({ mode: 'embedding', codes: null, embedding: voice }),
+    checkpointModes: () => [voice.mode],
+    resolveRequest: async () => voice,
   } as unknown as Parameters<typeof planGenerate>[1];
   const body = { text, language: lang, seed: SEED, stream: false, max_tokens: 15 * (6 + Math.ceil(text.length / 5)) };
   const plan = await planGenerate(engine, speakers, body, null, undefined);
