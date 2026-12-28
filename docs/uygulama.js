@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const RATE = 44100;
 // Doğal seslerin hepsi aynı modeli kullanır; model bir kez iner.
-const NATURAL = { natural: true, size: '920 MB', ready: 'dogal-hazir' };
+const NATURAL = { natural: true, size: '495 MB', ready: 'dogal-hazir-2' };
 const VOICES = {
   // version: ses ayarı değişince artırılır, eski ayarla hazırlanmış sesler silinir.
   dogal: { ...NATURAL, name: 'Doğal M2', version: 'dogal-1', script: 'dogal/ses-dogal.js?ses=m2.f32' },

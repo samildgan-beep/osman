@@ -17,6 +17,7 @@ function isolated(res) {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.includes('/dogal/model/')) return; // büyük ses dosyalarını dogal_yukle.ts saklar
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {

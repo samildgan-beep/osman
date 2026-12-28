@@ -5,16 +5,16 @@ import { runJob, planGenerate } from 'zonos/api/generate';
 import type { Engine } from 'zonos/api/engine';
 import { Backbone } from 'zonos/backbone';
 import { Gpu, initGpu } from 'zonos/gpu/device';
-import { batchProgress, loadModel } from 'zonos/gpu/weights';
 import { modelHp } from 'zonos/prompt';
 import { LocalSpecSink } from 'zonos/spec-sink';
 import { createTokenizer } from 'zonos/tokenizer';
 import { ZacStream } from 'zonos/zac';
+import { dizinOku, eskiyiSil, yukle } from './dogal_yukle';
 // @ts-ignore
 import { tighten } from '../docs/sessizlik.js';
 
 declare const self: DedicatedWorkerGlobalScope;
-const BASE = 'https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/web/';
+const BASE = new URL('model/', self.location.href).href; // tool/ses_kucult.py çıktısı
 const RATE = 44100;
 const SEED = 1; // her parçada aynı ses rengi
 
@@ -26,10 +26,18 @@ let loading: Promise<{ engine: Engine; voice: Voice }> | undefined;
 
 async function load() {
   const gpu = new Gpu(await initGpu((m) => (lost = m)));
-  const progress = await batchProgress(BASE, ['backbone', 'zac'], (p) =>
-    p.loaded < p.total && self.postMessage({ type: 'download', percent: Math.floor((p.loaded / p.total) * 100) }));
-  const weights = await loadModel(gpu, BASE, 'backbone', progress);
-  const codecWeights = await loadModel(gpu, BASE, 'zac', progress);
+  const index = await dizinOku(BASE);
+  const total = [...index.backbone.dosyalar, ...index.zac.dosyalar].reduce((a, d) => a + d.boyut, 0);
+  let loaded = 0;
+  let shown = -1;
+  const progress = (n: number) => {
+    loaded += n;
+    const percent = Math.floor((loaded / total) * 100);
+    if (percent !== shown && loaded < total) self.postMessage({ type: 'download', percent: (shown = percent) });
+  };
+  const weights = await yukle(gpu, BASE, index, 'backbone', progress);
+  const codecWeights = await yukle(gpu, BASE, index, 'zac', progress);
+  eskiyiSil().catch(() => {});
   self.postMessage({ type: 'loading' });
   // Dosya adını sayfa verir: .i16 = 15 Hz ses kodları [kare][10], .f32 = 192 sayılık ses kimliği.
   const name = new URLSearchParams(self.location.search).get('ses');

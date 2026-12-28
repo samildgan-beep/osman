@@ -41,6 +41,10 @@ Modelin lisansı (OpenRAIL-M): `assets/voice/LICENSE`. Sesi değiştirmek için
 ## Sitedeki doğal ses
 
 Sitede beş ses var. **Doğal M2**, **Rodrigo**, **Thaddeus** ve **Arjun** ZONOS3-Mini modelini kullanır (Zyphra; model Apache-2.0, tarayıcı motoru MIT), WebGPU ister ve
-ilk seferde bir kez yaklaşık 920 MB iner. WebGPU olmayan ya da belleği yetmeyen telefonlarda **Hafif M2** (Supertonic 3, 145 MB)
+ilk seferde bir kez yaklaşık 495 MB iner. WebGPU olmayan ya da belleği yetmeyen telefonlarda **Hafif M2** (Supertonic 3, 145 MB)
 kullanılır; seçim ekranı nedenini yazar. Motorun kaynağı `tool/dogal_ses.ts`; `docs/dogal/ses-dogal.js` dosyasını `tool/dogal_derle.sh` üretir.
 `docs/dogal/*.i16` okuyucuların örnek ses kodları (modelin kendi hazır sesleri), `m2.f32` M2 sesinin kimliğidir.
+
+`docs/dogal/model/` bu modelin küçültülmüş hâlidir (921 MB yerine 495 MB). `tool/ses_kucult.py`,
+[ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini) deposunun `web/backbone` ve `web/zac` klasörlerinden
+(8843977 sürümü) üretir; `tool/dogal_yukle.ts` tarayıcıda açar. Lisans: `docs/dogal/LICENSE` (motor), Apache-2.0 (model).
