@@ -117,22 +117,44 @@ function stopWorker(reason) {
   voiceState = '';
 }
 
+// Örnek kayıtlar: bütün sesler aynı metni okur, dinlemek için model inmez.
+const sample = new Audio();
+sample.preload = 'none';
+function drawSample() {
+  for (const b of document.querySelectorAll('.dinle')) b.classList.toggle('caliyor', !sample.paused && sample.dataset.ses === b.dataset.ses);
+}
+for (const e of ['play', 'pause', 'ended']) sample.addEventListener(e, drawSample);
+for (const b of document.querySelectorAll('.dinle')) {
+  b.onclick = () => {
+    const name = b.dataset.ses;
+    if (!sample.paused && sample.dataset.ses === name) { sample.pause(); drawSample(); return; }
+    if (want) pause();
+    if (sample.dataset.ses !== name) sample.src = `ornek/${name}.mp3`;
+    sample.dataset.ses = name;
+    sample.currentTime = 0;
+    sample.play().catch((err) => { if (err.name !== 'AbortError') toast('Örnek açılamadı, internet bağlantısını kontrol edin.'); });
+  };
+}
+$('ses-kapat').onclick = () => $('ses-sec').close();
+$('ses-sec').addEventListener('close', () => sample.pause());
+
 function askVoice(then) {
   const d = $('ses-sec');
   d.returnValue = '';
   $('ses-neden').hidden = canNatural;
   if (!canNatural) {
+    $('dogal-sesler').before($('hafif-ses')); // seçilebilen ses üstte dursun
     $('ses-neden').textContent = /iPhone|iPad/.test(navigator.userAgent) && !navigator.gpu
       ? 'Bu telefonda kullanılamıyor: iOS 26 ya da üstü gerekir. Ayarlar > Genel > Yazılım Güncelleme\'den bakabilirsiniz.'
       : 'Bu telefonun tarayıcısı doğal sesleri desteklemiyor.';
   }
-  for (const b of d.querySelectorAll('button')) {
+  for (const b of d.querySelectorAll('.sec')) {
     const v = VOICES[b.value];
     b.querySelector('i').textContent = setting(v.ready, false) ? 'indirildi' : v.size;
     b.disabled = v.natural && !canNatural;
     b.setAttribute('aria-pressed', b.value === voice);
     // Çalma, telefonun izin vermesi için doğrudan dokunuşun içinde başlar.
-    b.onclick = () => { d.close(); switchVoice(b.value); then?.(); renderVoice(); };
+    b.onclick = () => { sample.pause(); d.close(); switchVoice(b.value); then?.(); renderVoice(); };
   }
   d.showModal();
 }
@@ -230,7 +252,7 @@ async function openSermon(s) {
       const blobs = await request('ses', 'readonly', (o) => o.getAll(audioRange(s.id)));
       if (id !== run) return;
       keys.forEach((k, i) => (clips[k[1]] ??= blobs[i]));
-    } else if (s.voice) {
+    } else if (version && s.voice) {
       // Eski ayarla hazırlanmış sesler yenileriyle karışmasın.
       await request('ses', 'readwrite', (o) => o.delete(audioRange(s.id)));
       if (id !== run) return;

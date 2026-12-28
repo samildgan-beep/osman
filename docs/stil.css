@@ -93,7 +93,8 @@ dialog button { min-height: 48px; padding: 0 16px; font-weight: 600; color: var(
 #ses-sec { width: 320px; }
 #ses-sec h3 { margin: 18px 0 0; font-size: 16px; }
 #ses-sec p { margin: 2px 0 0; font-size: 14px; line-height: 1.4; color: var(--soluk); }
-#ses-sec button { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; border-radius: 12px; background: var(--yuzey); }
+#ses-sec .ses { display: flex; gap: 8px; margin-top: 8px; }
+#ses-sec .sec { flex: 1; display: flex; justify-content: space-between; align-items: center; border-radius: 12px; background: var(--yuzey); }
 #ses-sec i { font-style: normal; font-weight: 400; color: var(--yazi); }
 #ses-2 { right: 0; }
 #ses-sec button:disabled { opacity: .45; }
@@ -122,3 +123,7 @@ input::placeholder { color: var(--soluk); opacity: 1; }
 #kur li svg { vertical-align: -4px; color: var(--ana); }
 #kur-kapat { position: absolute; top: 10px; right: 8px; display: grid; place-items: center; width: 48px; height: 48px; }
 #kur-tamam { display: block; width: 100%; min-height: 44px; margin-top: 10px; border-radius: 22px; background: var(--yuzey); font-size: 16px; font-weight: 600; }
+#ses-sec .dinle { flex: none; width: 48px; padding: 12px; border-radius: 50%; background: var(--okunan); color: var(--okunan-yazi); }
+.dinle svg { display: block; width: 24px; height: 24px; fill: currentColor; }
+.dinle:not(.caliyor) .p-dur, .dinle.caliyor .p-oynat { display: none; }
+#ses-sec .secenek { margin-top: 10px; }

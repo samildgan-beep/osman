@@ -72,16 +72,22 @@
 </main>
 
 <dialog id="ses-sec"><h2>Hangi sesle okunsun?</h2>
+  <p>Örnekleri dinleyin, beğendiğiniz sesin adına dokunun. Ses, seçtikten sonra iner.</p>
+  <section id="dogal-sesler">
   <h3>Doğal sesler</h3>
-  <p>Daha akıcı, yeni telefonlar için. Dördü tek indirmeyi paylaşır.</p>
+  <p>Daha akıcı, yeni telefonlar için. Dördü için tek indirme yeter.</p>
   <p id="ses-neden" hidden></p>
-  <button value="dogal"><b>Doğal M2</b><i></i></button>
-  <button value="rodrigo"><b>Rodrigo</b><i></i></button>
-  <button value="thaddeus"><b>Thaddeus</b><i></i></button>
-  <button value="arjun"><b>Arjun</b><i></i></button>
+  <div class="ses"><button class="dinle" data-ses="dogal" aria-label="Doğal M2 sesini dinle"><svg viewBox="0 0 24 24"><path class="p-oynat" d="M8 5.1v13.8a.7.7 0 0 0 1.07.6l10.8-6.9a.7.7 0 0 0 0-1.2L9.07 4.5A.7.7 0 0 0 8 5.1z"/><path class="p-dur" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button class="sec" value="dogal"><b>Doğal M2</b><i></i></button></div>
+  <div class="ses"><button class="dinle" data-ses="rodrigo" aria-label="Rodrigo sesini dinle"><svg viewBox="0 0 24 24"><path class="p-oynat" d="M8 5.1v13.8a.7.7 0 0 0 1.07.6l10.8-6.9a.7.7 0 0 0 0-1.2L9.07 4.5A.7.7 0 0 0 8 5.1z"/><path class="p-dur" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button class="sec" value="rodrigo"><b>Rodrigo</b><i></i></button></div>
+  <div class="ses"><button class="dinle" data-ses="thaddeus" aria-label="Thaddeus sesini dinle"><svg viewBox="0 0 24 24"><path class="p-oynat" d="M8 5.1v13.8a.7.7 0 0 0 1.07.6l10.8-6.9a.7.7 0 0 0 0-1.2L9.07 4.5A.7.7 0 0 0 8 5.1z"/><path class="p-dur" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button class="sec" value="thaddeus"><b>Thaddeus</b><i></i></button></div>
+  <div class="ses"><button class="dinle" data-ses="arjun" aria-label="Arjun sesini dinle"><svg viewBox="0 0 24 24"><path class="p-oynat" d="M8 5.1v13.8a.7.7 0 0 0 1.07.6l10.8-6.9a.7.7 0 0 0 0-1.2L9.07 4.5A.7.7 0 0 0 8 5.1z"/><path class="p-dur" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button class="sec" value="arjun"><b>Arjun</b><i></i></button></div>
+  </section>
+  <section id="hafif-ses">
   <h3>Hafif ses</h3>
   <p>Eski telefonlar için de uygun.</p>
-  <button value="hafif"><b>Hafif M2</b><i></i></button>
+  <div class="ses"><button class="dinle" data-ses="hafif" aria-label="Hafif M2 sesini dinle"><svg viewBox="0 0 24 24"><path class="p-oynat" d="M8 5.1v13.8a.7.7 0 0 0 1.07.6l10.8-6.9a.7.7 0 0 0 0-1.2L9.07 4.5A.7.7 0 0 0 8 5.1z"/><path class="p-dur" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button class="sec" value="hafif"><b>Hafif M2</b><i></i></button></div>
+  </section>
+  <div class="secenek"><button id="ses-kapat">Kapat</button></div>
 </dialog>
 <dialog id="duzen"><h2>Vaazı düzenle</h2><p></p>
   <label for="grup-adi">Grup</label>
