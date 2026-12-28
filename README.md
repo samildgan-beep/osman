@@ -1,4 +1,4 @@
-# Vaaz Okuyucu
+# Vaazlarım
 
 Türkçe ve Arapça karışık vaaz metinlerini erkek sesiyle, baştan sona okuyan
 iOS ve Android uygulaması.

@@ -40,7 +40,7 @@ class _VaazAppState extends State<VaazApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Vaaz Okuyucu',
+        title: 'Vaazlarım',
         theme: appTheme(Brightness.light),
         darkTheme: appTheme(Brightness.dark),
         home: FutureBuilder(

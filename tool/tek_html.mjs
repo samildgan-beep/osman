@@ -55,7 +55,7 @@ const put = (html, from, to) => {
   return html.replace(from, () => to);
 };
 let html = read('index.html');
-html = put(html, '<title>Vaaz Okuyucu</title>\n', '<title>Vaaz Okuyucu</title>\n<meta name="claude:search" content="Türkçe ve Arapça karışık vaaz metinlerini erkek sesiyle okuyan sade bir sesli okuma sayfası. Metin yapıştırılır ya da Word dosyası seçilir; istenen sayfadan, 1 ile 2 kat arası hızda dinlenir ve yaklaşık süre görülür. Metin seslendirme, sesli kitap, text to speech.">\n');
+html = put(html, '<title>Vaazlarım</title>\n', '<title>Vaazlarım</title>\n<meta name="claude:search" content="Türkçe ve Arapça karışık vaaz metinlerini erkek sesiyle okuyan sade bir sesli okuma sayfası. Metin yapıştırılır ya da Word dosyası seçilir; istenen sayfadan, 1 ile 2 kat arası hızda dinlenir ve yaklaşık süre görülür. Metin seslendirme, sesli kitap, text to speech.">\n');
 html = put(html, '<link rel="manifest" href="manifest.webmanifest">\n', '');
 html = put(html, 'href="icon-192.png"', `href="${icon}"`);
 html = put(html, '<link rel="apple-touch-icon" href="icon-180.png">\n', '');
