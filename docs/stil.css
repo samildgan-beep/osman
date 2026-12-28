@@ -110,3 +110,11 @@ input::placeholder { color: var(--soluk); opacity: 1; }
 #duzen .secenek { margin-top: 18px; }
 #duzen .secenek button { padding: 0 12px; }
 #vaaz-sil { margin-right: auto; color: var(--hata) !important; }
+#kur { position: fixed; left: 14px; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); max-width: 420px; margin: 0 auto; padding: 14px 16px; border: 1px solid var(--cizgi); border-radius: 18px; background: var(--zemin); box-shadow: 0 8px 30px rgb(0 0 0 / .22); }
+#kur img { float: left; width: 40px; height: 40px; margin-right: 12px; border-radius: 9px; }
+#kur h2 { margin: 0 40px 0 0; font-size: 17px; line-height: 40px; }
+#kur ol { clear: both; margin: 0; padding: 10px 0 0 22px; font-size: 16px; line-height: 1.45; }
+#kur li + li { margin-top: 6px; }
+#kur svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#kur li svg { vertical-align: -4px; color: var(--ana); }
+#kur-kapat { position: absolute; top: 10px; right: 8px; display: grid; place-items: center; width: 48px; height: 48px; }
