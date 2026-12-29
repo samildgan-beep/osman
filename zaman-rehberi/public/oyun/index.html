@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bekle ve Gör · Zaman Rehberi</title>
+<meta name="description" content="60 adımlık sakin bir bekleme oyunu. Bir dakikadan başla, altmış dakikaya kadar yalnızca bakarak beklemeyi öğren.">
+<meta name="theme-color" content="#1d0b3d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='19' fill='%237a2fd0'/%3E%3Ccircle cx='20' cy='20' r='11.5' fill='%230d0418'/%3E%3Cpath d='M20 20L13 16M20 20L28.5 13.5' stroke='%23f4ee2a' stroke-width='2.600' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="oyun.css">
+</head>
+<body data-durum="ana">
+<canvas id="sahne" aria-hidden="true"></canvas>
+<div id="ortu" aria-hidden="true"></div>
+
+<main id="ana" class="ekran">
+  <header class="ust">
+    <a class="marka" id="marka" href="https://www.youtube.com/@zamanrehberi"><svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#7a2fd0"/><circle cx="20" cy="20" r="11.5" fill="#0d0418"/><path d="M20 20L13 16M20 20L28.5 13.5" stroke="#f4ee2a" stroke-width="2.6" stroke-linecap="round"/></svg><span>Zaman Rehberi</span></a>
+    <div class="ust-r"><span id="uye" hidden></span><button type="button" class="yuvar" id="ses1" aria-pressed="true"></button></div>
+  </header>
+  <div class="giris">
+    <h1>Bekle ve Gör</h1>
+    <p id="girisYazi"></p>
+    <p class="dugmeler"><button type="button" class="d d-y" id="basla"></button><button type="button" class="d d-s" id="devamKayit" hidden></button><button type="button" class="d d-s" id="hisset">Bir dakikayı hisset</button><button type="button" class="d d-s" id="tasi" hidden></button></p>
+    <p class="kucuk" id="ozet"></p>
+    <p class="kucuk" id="kur" hidden><a>Oyunu bilgisayarına kur</a> (Windows). İnternetsiz de çalışır; kurulan oyunda ilerlemen o bilgisayarda kalır.</p>
+  </div>
+  <nav class="serit" id="serit" aria-label="60 adım"></nav>
+</main>
+
+<section id="hazirlik" class="ekran orta" hidden aria-labelledby="hzAd">
+  <div class="kart">
+    <p class="kucuk" id="hzNo"></p>
+    <h2 id="hzAd" tabindex="-1"></h2>
+    <p class="ders" id="hzDers"></p>
+    <dl class="bilgi"><div><dt>Bakacağın yer</dt><dd id="hzOdak"></dd></div><div><dt>Süre</dt><dd id="hzSure"></dd></div></dl>
+    <fieldset class="sureler" id="hzSureler" hidden><legend>Bu adımı geçtin. Süreyi sen seç:</legend><div></div></fieldset>
+    <p class="dugmeler"><button type="button" class="d d-y" id="hzBasla">Beklemeye başla</button><button type="button" class="d d-s" id="hzGeri">Geri dön</button></p>
+    <p class="kucuk" id="hzNot"></p>
+  </div>
+</section>
+
+<section id="bekleyis" class="ekran" hidden aria-label="Bekleyiş">
+  <p id="fisilti" aria-live="polite"></p>
+  <div id="arac"><button type="button" class="yuvar" id="tam" aria-label="Tam ekran" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button type="button" class="yuvar" id="ses2" aria-pressed="true"></button><button type="button" class="yuvar" id="durdur" aria-label="Duraklat"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+</section>
+
+<section id="mola" class="ekran orta" hidden aria-labelledby="mlAd">
+  <div class="kart"><h2 id="mlAd" tabindex="-1">Süre durdu</h2><p id="mlYazi"></p><p class="dugmeler"><button type="button" class="d d-y" id="mlDevam">Devam et</button><button type="button" class="d d-s" id="mlCik">Adımdan çık</button></p></div>
+</section>
+
+<section id="bozuldu" class="ekran orta" hidden aria-labelledby="bzAd">
+  <div class="kart"><p class="kucuk" id="bzNo"></p><h2 id="bzAd" tabindex="-1">Bu adım baştan başlayacak</h2><p id="bzYazi"></p><p class="dugmeler"><button type="button" class="d d-y" id="bzBasla">Baştan başla</button><button type="button" class="d d-s" id="bzCik">Bütün adımlar</button></p></div>
+</section>
+
+<section id="soru" class="ekran orta" hidden aria-labelledby="srAd">
+  <div class="kart genis"><h2 id="srAd" tabindex="-1">Neler gördün?</h2><p>Üç kez bir şey belirdi. Aynısı birden çok kez gelmiş olabilir; öyleyse ona o kadar dokun.</p>
+    <div class="secenek" id="secenek"></div>
+    <div class="yuvalar" id="yuvalar" aria-live="polite"></div>
+    <p class="dugmeler"><button type="button" class="d d-y" id="srTamam" disabled>Cevabımı ver</button></p></div>
+</section>
+
+<section id="sonuc" class="ekran orta" hidden aria-labelledby="snAd">
+  <div class="kart genis"><p class="kucuk" id="snNo"></p><h2 id="snAd" tabindex="-1"></h2><p id="snYazi"></p>
+    <div class="cizgi" id="cizgi" role="img"></div>
+    <p class="iz" id="snIz"></p>
+    <p class="dugmeler" id="snDugme"></p></div>
+</section>
+<noscript><p class="yok">Bu oyun için tarayıcında JavaScript açık olmalı.</p></noscript>
+<script src="canlilar.js"></script>
+<script src="firca.js"></script>
+<script src="sahneler1.js"></script>
+<script src="sahneler2.js"></script>
+<script src="sahneler3.js"></script>
+<script src="sahneler4.js"></script>
+<script src="sahneler5.js"></script>
+<script src="ses.js"></script>
+<script src="oyun.js"></script>
+</body>
+</html>

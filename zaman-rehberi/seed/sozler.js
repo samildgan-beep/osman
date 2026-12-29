@@ -1,0 +1,23 @@
+// Özlü sözler: [yer, söz, kim, kaynak]. Her biri asıl metinden denetlendi; yabancı sözlerin çevirisi bu siteye ait.
+export const sozler = [
+  ['ana', 'Elimizdeki zaman az değil; çoğunu biz yitiriyoruz.', 'Seneca', 'Yaşamın Kısalığı Üzerine, 1.3'],
+  ['ana', 'Hayatı seviyor musun? Öyleyse zamanı boşa harcama; hayat ondan yapılmıştır.', 'Benjamin Franklin', 'Poor Richard, 1746'],
+  ['ana', 'Bir saatini boşa harcamayı göze alan, hayatın değerini keşfetmemiştir.', 'Charles Darwin', 'Kız kardeşi Susan’a mektup, 4 Ağustos 1836'],
+  ['yazilar', 'İnsanın harcayabileceği en değerli şey zamandır.', 'Theophrastos', 'Diogenes Laertios’un aktarımıyla, V. kitap'],
+  ['yazilar', 'Bir şeyin bedeli, karşılığında vermen gereken hayat kadardır.', 'Henry David Thoreau', 'Walden, 1854'],
+  ['yazi', 'Biz ertelerken hayat akıp gider.', 'Seneca', 'Lucilius’a Mektuplar, 1.3'],
+  ['yazi', 'Bugüne el koyarsan yarına daha az muhtaç olursun.', 'Seneca', 'Lucilius’a Mektuplar, 1.2'],
+  ['yazi', 'Sanki sonsuzluğu yaralamadan zaman öldürülebilirmiş gibi!', 'Henry David Thoreau', 'Walden, 1854'],
+  ['yazi', 'Zaman kaçıyor, geri gelmemek üzere kaçıyor.', 'Vergilius', 'Georgica, III. 284'],
+  ['video', 'Zaman nedir? Kimse sormazsa biliyorum; sorana anlatmak istersem bilmiyorum.', 'Augustinus', 'İtiraflar, XI. 14'],
+  ['video', 'Biz konuşurken kıskanç zaman kaçıp gitmiş olacak.', 'Horatius', 'Odlar, I. 11'],
+  ['topluluk', 'Damlaya damlaya göl olur.', 'Atasözü', ''],
+  ['topluluk', 'Fırsat her vakit ele geçmez.', 'Atasözü', ''],
+  ['topluluk', 'Vakit nakittir.', 'Atasözü', ''],
+  ['odak', 'Bugünkü işi yarına bırakma.', 'Atasözü', ''],
+  ['odak', 'Demir tavında dövülür.', 'Atasözü', ''],
+  ['haftalar', 'On bin yıl yaşayacakmışsın gibi davranma.', 'Marcus Aurelius', 'Kendime Düşünceler, IV. 17'],
+  ['haftalar', 'Her şey başkasının, Lucilius; yalnız zaman bizim.', 'Seneca', 'Lucilius’a Mektuplar, 1.3'],
+  ['takvim', 'Acele ile menzil alınmaz.', 'Atasözü', ''],
+  ['takvim', 'Sona kalan dona kalır.', 'Atasözü', ''],
+];
