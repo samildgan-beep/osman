@@ -37,6 +37,9 @@ const pubDir = decodeURIComponent(PUB.pathname).replace(/^\/([A-Za-z]:)/, '$1');
 for (const [yol, f] of [['/favicon.ico', 'favicon.ico'], ['/apple-touch-icon.png', 'simge-180.png']]) if (statics.has('/s/' + f)) statics.set(yol, statics.get('/s/' + f));
 export const asset = (p) => `/s/${p}?v=${statics.get('/s/' + p)?.tag || 0}`;
 
+/** public/ altındaki dosyaların adları. */
+export const assets = () => [...statics.keys()].filter((k) => k.startsWith('/s/')).map((k) => k.slice(3));
+
 function send(req, res, status, type, body, headers = {}) {
   let buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
   if (!Buffer.isBuffer(body) && buf.length > 1200 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {

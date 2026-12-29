@@ -9,7 +9,7 @@
   window.say = say;
 
   const post = async (url, body) => {
-    const r = await fetch(url, { method: 'POST', body, headers: { accept: 'application/json' } });
+    const r = await fetch(url, { method: 'POST', body, headers: { accept: 'application/json' } }).catch(() => { throw new Error('Bağlantı yok. İnternet gelince tekrar dene.'); });
     if (r.status === 401) { location.href = '/giris?next=' + encodeURIComponent(location.pathname); throw new Error('Giriş gerekli'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'İşlem tamamlanamadı. Tekrar dene.');
@@ -17,10 +17,14 @@
   };
   window.zrPost = post;
 
+  // Çıkış yapılınca oyunun çevrimdışı kopyası da üyeyi unutur (oyun.js yazar).
+  if (!document.body.dataset.cevrimdisi && !document.querySelector('form[action="/cikis"]')) try { localStorage.removeItem('zr-oyun-uye'); } catch { /* depolama kapalı */ }
+
   // Beğen, kaydet, izledim: sayfa yenilenmeden
   const LABEL = { save: ['Kaydet', 'Kaydedildi'], seen: ['İzledim olarak işaretle', 'İzledim'] };
   document.addEventListener('submit', async (e) => {
     const f = e.target;
+    if (f.method === 'post' && !navigator.onLine) { e.preventDefault(); return say('Bağlantı yok. Yazdıkların sayfada duruyor, internet gelince tekrar dene.'); }
     if (f.dataset.confirm && !confirm(f.dataset.confirm)) return e.preventDefault();
     if (f.dataset.ajax) {
       e.preventDefault();

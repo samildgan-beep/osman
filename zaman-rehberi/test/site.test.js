@@ -221,6 +221,27 @@ test('odak kayıtları ve günün işleri', async () => {
   for (const t of ['bir', 'iki', 'üç', 'dört']) await ali.req('/odak/is', { body: { text: t } });
   const p = (await ali.req('/odak')).text; assert.match(p, /25 dk/); assert.match(p, /üç/); assert.doesNotMatch(p, /dört/);
 });
+test('uygulama olarak kurulabilir', async () => {
+  const m = JSON.parse((await guest.req('/site.webmanifest')).text);
+  assert.equal(m.display, 'standalone'); assert.equal(m.start_url, '/');
+  for (const n of ['192x192', '512x512']) for (const p of ['any', 'maskable']) assert.ok(m.icons.some((i) => i.sizes === n && i.purpose === p), `${n} ${p}`);
+  for (const i of m.icons) assert.equal((await guest.req(i.src)).status, 200);
+  for (const s of m.shortcuts) assert.ok((await guest.req(s.url)).status < 400, s.url);
+  for (const u of ['/', '/oyun']) assert.match((await guest.req(u)).text, /rel="manifest"[\s\S]*pwa\.js/);
+  assert.match((await guest.req('/uygulama')).text, /iPhone/);
+});
+test('çevrimdışı kopyalar eksiksizdir ve üye bilgisi taşımaz', async () => {
+  const r = await ali.req('/sw.js'), liste = (ad) => JSON.parse(r.text.match(new RegExp(`${ad} = ([\\[{].*?[\\]}])[,;]`))[1]);
+  assert.match(r.headers.get('content-type'), /javascript/); assert.equal(r.headers.get('cache-control'), 'no-cache'); assert.doesNotMatch(r.text, /__\w+__/);
+  assert.equal((await guest.req('/sw.js')).text, r.text, 'üyeye göre değişmez');
+  const dosya = liste('DOSYALAR'), sayfa = ['/cevrimdisi', ...Object.values(liste('SAYFALAR'))];
+  assert.ok(!dosya.some((f) => f.includes('.exe'))); assert.equal(sayfa.length, 4);
+  for (const f of dosya) assert.equal((await guest.req(f)).status, 200, f);
+  for (const y of sayfa) {
+    const t = (await ali.req(y)).text; assert.doesNotMatch(t, /ali_1|data-uye|\/cikis/, y);
+    for (const [, f] of t.matchAll(/(?:src|href)="(\/s\/[^"]+\.(?:js|css)\?v=\w+)"/g)) assert.ok(dosya.includes(f), `${y} → ${f}`);
+  }
+});
 test('şifre yenileme e-postası, engelleme, hesap silme', async () => {
   await guest.req('/sifre', { body: { email: 'ayse@ornek.test' } });
   const link = await posta('ayse@ornek.test', /\/sifre\/[\w-]+/);

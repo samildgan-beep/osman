@@ -182,5 +182,4 @@ GET('/sitemap.xml', (ctx) => {
   ctx.send('application/xml; charset=utf-8', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${ctx.origin}${u}</loc></url>`).join('')}</urlset>`);
 });
 GET('/robots.txt', (ctx) => ctx.send('text/plain; charset=utf-8', `User-agent: *\nDisallow: /panel\nDisallow: /ara\nDisallow: /ayarlar\nSitemap: ${ctx.origin}/sitemap.xml\n`));
-GET('/site.webmanifest', (ctx) => ctx.send('application/manifest+json', JSON.stringify({ name: set('site_name'), short_name: clip(set('site_name'), 14), start_url: '/', display: 'standalone', background_color: '#1d0b3d', theme_color: '#1d0b3d', lang: 'tr', icons: [...[192, 512].map((n) => ({ src: asset(`simge-${n}.png`), sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })), { src: asset('ikon.svg'), sizes: 'any', type: 'image/svg+xml' }] })));
 GET('/saglik', (ctx) => ctx.ok({ ok: !!get('SELECT 1') }));

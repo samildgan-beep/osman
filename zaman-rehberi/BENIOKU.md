@@ -42,6 +42,12 @@ Adımlar sırayla açılır: 1. adım 1 dakika, 60. adım 60 dakikadır. Sahnele
 
 **Bilgisayara kurmak:** `public/indir/Bekle-ve-Gor-Kurulum.exe` dosyasına çift tıkla ya da sitede `/oyun` sayfasındaki **Oyunu bilgisayarına kur** bağlantısını kullan (yalnızca Windows). Yönetici izni istemez, internetsiz çalışır. Dosya imzasız olduğu için Windows "bilgisayarınızı korudu" uyarısı gösterebilir: **Ek bilgi → Yine de çalıştır**. Kurulan oyunun ilerlemesi o bilgisayarda kalır, site hesabına yazılmaz. Kaldırmak için Ayarlar → Uygulamalar. Oyunun dosyalarını değiştirirsen `node kurulum/yap.mjs` ile kurulumu yeniden üret, sonra siteyi yeniden başlat.
 
+## Telefona kurmak
+
+Site aynı zamanda kurulabilir bir uygulamadır (PWA). Yayına alıp HTTPS adresini telefonda açınca `/uygulama` sayfası Android ve iPhone için kurulumu anlatır; Android'de **Uygulamayı kur** düğmesi de çıkar. `http://localhost:3000` yalnızca bu bilgisayarda çalışır, telefona kurmak için HTTPS adresi şarttır.
+
+İnternetsiz çalışanlar: Odak sayacı, 4.000 hafta, Bekle ve Gör. Topluluk, videolar ve yazılar bağlantı ister. Üyeye özel hiçbir sayfa telefonda saklanmaz. Üye internetsiz oynarsa ilerlemesi bağlantı gelince hesabına eklenir; internetsiz tamamlanan odak blokları haftaya eklenmez.
+
 ## İnternette yayınlamak
 
 Gerekenler: bir alan adı ve **kalıcı diski olan** bir sunucu. Site verisini tek bir dosyada tutar; diski kalıcı olmayan ya da yalnızca durağan sayfa sunan hizmetlerde üyeler ve paylaşımlar kaybolur.
@@ -100,4 +106,4 @@ node sifre.js eposta@adresin.com
 
 ## Geliştirici notu
 
-`server.js` girişi, `routes/` sayfalar, `lib/` altyapı, `public/` tasarım ve tarayıcı kodu, `seed/` ilk açılışta yüklenen içerik. `seed/` dosyaları yalnızca boş veritabanına yazılır; sonradan değiştirmek siteyi etkilemez, içeriği panelden düzenle. Testler: `node --test test/`.
+`server.js` girişi, `routes/` sayfalar, `lib/` altyapı, `public/` tasarım ve tarayıcı kodu, `seed/` ilk açılışta yüklenen içerik. `seed/` dosyaları yalnızca boş veritabanına yazılır; sonradan değiştirmek siteyi etkilemez, içeriği panelden düzenle. Testler: `npm test`.

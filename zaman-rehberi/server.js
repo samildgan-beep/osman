@@ -17,6 +17,7 @@ seed();
 await import('./routes/public.js');
 await import('./routes/community.js');
 await import('./routes/tools.js');
+await import('./routes/uygulama.js');
 const { setupCode } = await import('./routes/account.js');
 const { announce } = await import('./routes/admin.js');
 

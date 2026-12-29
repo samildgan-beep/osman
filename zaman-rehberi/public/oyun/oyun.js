@@ -7,7 +7,10 @@
   const OMUR = 2.15;      // birinin ekranda kaldığı saniye; belirme ve solma dahil, yani 2 saniye net görünür
   const CIKIS = 2;        // bir adımda tam ekrandan en çok bu kadar çıkılabilir; fazlasında adım baştan başlar
   const SITE = document.documentElement.dataset.site === '1';
-  const UYE = SITE ? JSON.parse(document.documentElement.dataset.uye || 'null') : null; // { id, ad, kullanici, yonetici, yeni, adim, saniye, his }
+  const CEVRIMDISI = document.documentElement.dataset.cevrimdisi === '1', SONUYE = 'zr-oyun-uye';
+  /** Çevrimdışı kopya kimin açtığını bilmez: bu tarayıcıda en son oynayan üyenin kaydından sürer, bağlantı gelince siteye yollar. */
+  const sonUye = () => { try { const u = JSON.parse(localStorage.getItem(SONUYE)); if (!u) return null; const k = JSON.parse(localStorage.getItem('zr-bekle-ve-gor:' + u.id)) || {}; return { ...u, yonetici: false, yeni: false, adim: Object.keys(k.gecti || {}).length, saniye: Math.max(0, (k.toplam || 0) - (k.bekleyen || 0)), his: [] }; } catch { return null; } };
+  const UYE = !SITE ? null : CEVRIMDISI ? sonUye() : JSON.parse(document.documentElement.dataset.uye || 'null'); // { id, ad, kullanici, yonetici, yeni, adim, saniye, his }
   // Sitede inceleme modunu yalnızca yöneticiler açabilir; yoksa adımların sırası atlanabilirdi.
   const INCELE = new URLSearchParams(location.search).has('inceleme') && (!SITE || !!(UYE && UYE.yonetici));
   const sureSn = (n) => (INCELE ? 15 : dakika(n) * 60);
@@ -16,6 +19,7 @@
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Inter:wght@400;500;600&display=swap' }));
 
   // ---- kayıt ----
+  if (SITE && !CEVRIMDISI) try { UYE ? localStorage.setItem(SONUYE, JSON.stringify({ id: UYE.id, ad: UYE.ad, kullanici: UYE.kullanici })) : localStorage.removeItem(SONUYE); } catch {}
   // Üyenin kaydı sitede durur; tarayıcıdaki kopya yarım kalan bekleyiş ve bağlantı koptuğunda bekleyen kayıt içindir.
   const MISAFIR = 'zr-bekle-ve-gor', YER = MISAFIR + (UYE ? ':' + UYE.id : '');
   const oku = (k = YER) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -270,7 +274,7 @@
   if (SITE) {
     const kur = document.documentElement.dataset.kur; if (kur && /Windows/.test(navigator.userAgent)) { $('kur').querySelector('a').href = kur; $('kur').hidden = false; }
     $('marka').href = '/'; const k = $('uye'), bag = (m, href, sinif) => { const a = el('a', sinif); a.href = href; a.append(el('span', '', m)); k.append(a); }; k.hidden = false;
-    if (UYE) bag(UYE.ad, '/uye/' + UYE.kullanici, 'profil'); else { bag('Giriş yap', '/giris?next=/oyun', 'gir'); bag('Kaydol', '/kayit?next=/oyun', 'kayit'); }
+    if (UYE) bag(UYE.ad, '/uye/' + UYE.kullanici, 'profil'); else if (!CEVRIMDISI) { bag('Giriş yap', '/giris?next=/oyun', 'gir'); bag('Kaydol', '/kayit?next=/oyun', 'kayit'); }
   }
   if (INCELE) window.__oyun = { ilerle, olaylariKur, sozKur, kartIndir, get b() { return b; }, get durum() { return durum; }, get kalite() { return kalite; }, get kare() { return yavas; } };
   // Bekleyiş sürerken sayfa yenilendi ya da kapandıysa bu da tam ekrandan çıkmaktır.

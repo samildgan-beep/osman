@@ -13,7 +13,7 @@
     const a = f * 2 * Math.PI;
     wedge.setAttribute('d', f <= 0 ? '' : `M160 160V28A132 132 0 ${f > 0.5 ? 1 : 0} 1 ${160 + Math.sin(a) * 132} ${160 - Math.cos(a) * 132}Z`);
   };
-  const store = () => { try { run ? localStorage.setItem(KEY, JSON.stringify(run)) : localStorage.removeItem(KEY); } catch { /* depolama kapalı */ } };
+  const store = () => { uyanik(); try { run ? localStorage.setItem(KEY, JSON.stringify(run)) : localStorage.removeItem(KEY); } catch { /* depolama kapalı */ } };
   const show = () => {
     const total = run ? run.total : cfg.m * 60000, ms = run ? Math.max(0, run.paused ?? run.end - Date.now()) : total;
     const s = Math.ceil(ms / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -42,6 +42,16 @@
     else if (early && worked < 1) msg.textContent = 'Bir dakikadan kısa olduğu için kaydedilmedi.';
     if (ok && early) setTimeout(() => location.reload(), 1200);
   };
+  // Sayaç çalışırken ekran açık kalır; telefon uyursa bitiş sesi çalamaz.
+  let kilit = null;
+  const uyanik = async () => {
+    const gerek = !!run && run.paused == null && !document.hidden;
+    try {
+      if (gerek && navigator.wakeLock && (!kilit || kilit.released)) { kilit = await navigator.wakeLock.request('screen'); if (!run || run.paused != null) uyanik(); }
+      else if (!gerek && kilit) { const k = kilit; kilit = null; await k.release(); }
+    } catch { /* pil tasarrufunda izin verilmeyebilir */ }
+  };
+  document.addEventListener('visibilitychange', uyanik);
   const tick = () => { if (show() <= 0) finish(false); };
 
   go.addEventListener('click', () => {
@@ -57,5 +67,5 @@
   if (run && run.paused == null) {
     if (run.end < Date.now() - 6 * 3600000) { run = null; store(); } else timer = setInterval(tick, 250);
   }
-  show();
+  show(); uyanik();
 }

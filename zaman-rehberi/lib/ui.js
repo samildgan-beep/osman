@@ -36,31 +36,34 @@ export const byline = (u, when, edited) => h`<a class="who" href="/uye/${u.usern
 
 const NAV = [['/topluluk', 'Topluluk'], ['/videolar', 'Videolar'], ['/yazilar', 'Yazılar'], ['/takvim', 'Takvim'], ['/siralama', 'Sıralama'], ['/odak', 'Odak'], ['/oyun', 'Oyun']];
 
+/** Uygulama olarak kurulabilmesi için her sayfanın başında duranlar. */
+export const pwaHead = (name) => h`<link rel="manifest" href="/site.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="${name}"><script src="${asset('pwa.js')}" defer></script>`;
+
 export function layout(ctx, o, body) {
   const u = ctx.user, name = set('site_name'), n = unread(u);
   const title = o.title ? `${o.title} · ${name}` : `${name} · ${set('headline')}`;
   const desc = clip(o.desc || set('tagline'), 160);
   const image = o.image ? (o.image.startsWith('/') ? ctx.origin + o.image : o.image) : ctx.origin + '/s/paylasim.png';
   const cur = (href) => (ctx.path === href || ctx.path.startsWith(href + '/') || o.active === href ? raw(' aria-current="page"') : '');
-  const notice = set('announcement');
+  const off = ctx.cevrimdisi, notice = off ? '' : set('announcement');
   return String(h`<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title}</title><meta name="description" content="${desc}">${o.noindex || ctx.path.startsWith('/panel') ? raw('<meta name="robots" content="noindex">') : h`<link rel="canonical" href="${ctx.origin + ctx.path}">`}
 <meta property="og:site_name" content="${name}"><meta property="og:title" content="${o.title || name}"><meta property="og:description" content="${desc}"><meta property="og:image" content="${image}"><meta property="og:type" content="${o.type || 'website'}"><meta property="og:locale" content="tr_TR"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#1d0b3d"><link rel="icon" href="${asset('ikon.svg')}" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><link rel="alternate" type="application/rss+xml" title="${name}" href="/rss.xml">
+<meta name="theme-color" content="#1d0b3d"><link rel="icon" href="${asset('ikon.svg')}" type="image/svg+xml">${pwaHead(name)}<link rel="alternate" type="application/rss+xml" title="${name}" href="/rss.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600..900&family=Inter:wght@400..700&display=swap">
 <link rel="stylesheet" href="${asset('site.css')}"><script src="${asset('app.js')}" defer></script>${(o.scripts || []).map((s) => h`<script src="${asset(s)}" defer></script>`)}
 ${o.ld ? raw(`<script type="application/ld+json">${JSON.stringify(o.ld).replace(/</g, '\\u003c')}</script>`) : ''}</head>
-<body class="${o.cls || ''}"><a class="skip" href="#icerik">İçeriğe geç</a>
+<body class="${o.cls || ''}"${off ? raw(' data-cevrimdisi="1"') : ''}><a class="skip" href="#icerik">İçeriğe geç</a>
 <header class="top"><div class="bar"><a class="brand" href="/">${mark}<span>${name}</span></a>
 <nav class="nav" aria-label="Ana menü">${NAV.map(([href, t]) => h`<a href="${href}"${cur(href)}>${t}</a>`)}</nav>
-<div class="acts"><details class="menu burger"><summary class="ib" aria-label="Menü">${icon('menu')}</summary><div class="pop">${[...NAV, ['/uyeler', 'Üyeler'], ['/haftalar', '4.000 hafta'], ['/sayfa/hakkinda', 'Hakkında'], ['/ara', 'Ara']].map(([href, t]) => h`<a href="${href}"${cur(href)}>${t}</a>`)}</div></details><a class="ib" href="/ara" aria-label="Ara">${icon('search')}</a>
-${u ? h`<a class="ib" href="/bildirimler" aria-label="Bildirimler${n ? `, ${n} okunmamış` : ''}">${icon('bell')}${n ? h`<b class="dot">${n > 99 ? '99+' : n}</b>` : ''}</a>
+<div class="acts"><details class="menu burger"><summary class="ib" aria-label="Menü">${icon('menu')}</summary><div class="pop">${[...NAV, ['/uyeler', 'Üyeler'], ['/haftalar', '4.000 hafta'], ['/uygulama', 'Telefonuna kur'], ['/sayfa/hakkinda', 'Hakkında'], ['/ara', 'Ara']].map(([href, t]) => h`<a href="${href}"${cur(href)}>${t}</a>`)}</div></details>${off ? '' : h`<a class="ib" href="/ara" aria-label="Ara">${icon('search')}</a>`}
+${off ? '' : u ? h`<a class="ib" href="/bildirimler" aria-label="Bildirimler${n ? `, ${n} okunmamış` : ''}">${icon('bell')}${n ? h`<b class="dot">${n > 99 ? '99+' : n}</b>` : ''}</a>
 <details class="menu"><summary aria-label="Hesap menüsü">${avatar(u, 'av-s')}</summary><div class="pop"><p><strong>${u.name}</strong><br>@${u.username}</p><a href="/uye/${u.username}">Profilim</a><a href="/kaydettiklerim">Kaydettiklerim</a><a href="/haftalar">4.000 hafta</a><a href="/ayarlar">Ayarlar</a>${u.staff ? h`<a class="strong" href="/panel">Yönetim paneli</a>` : ''}<form method="post" action="/cikis"><button>Çıkış yap</button></form></div></details>`
     : h`<a class="lnk" href="/giris">Giriş yap</a><a class="btn btn-y" href="/kayit">Katıl</a>`}</div></div></header>
-${notice ? h`<p class="notice">${notice}</p>` : ''}${u?.staff && ctx.path.startsWith('/panel') ? panelNav(ctx) : ''}
+${off ? h`<p class="notice" id="baglanti" role="status">Çevrimdışısın.</p>` : ''}${notice ? h`<p class="notice">${notice}</p>` : ''}${u?.staff && ctx.path.startsWith('/panel') ? panelNav(ctx) : ''}
 <main id="icerik">${body}</main>
 <footer class="foot"><div class="wrap"><div class="foot-a"><a class="brand" href="/">${mark}<span>${name}</span></a><p>Amaç daha çok iş değil, zamanına sahip çıkmak.</p></div>
-<nav aria-label="Alt menü"><div><h2>Keşfet</h2><a href="/videolar">Videolar</a><a href="/yazilar">Yazılar</a><a href="/odak">Odak sayacı</a><a href="/haftalar">4.000 hafta</a><a href="/oyun">Bekle ve Gör</a></div><div><h2>Topluluk</h2><a href="/topluluk">Gönderiler</a><a href="/uyeler">Üyeler</a><a href="/takvim">Takvim</a><a href="/siralama">Sıralama</a></div><div><h2>Kanal</h2>${set('youtube') ? h`<a href="${set('youtube')}" rel="me noopener" target="_blank">YouTube</a>` : ''}${set('instagram') ? h`<a href="${set('instagram')}" rel="me noopener" target="_blank">Instagram</a>` : ''}${set('contact') ? h`<a href="mailto:${set('contact')}">E-posta</a>` : ''}<a href="/rss.xml">RSS</a></div><div><h2>Site</h2>${all('SELECT slug,title FROM pages ORDER BY rowid').map((p) => h`<a href="/sayfa/${p.slug}">${p.title}</a>`)}</div></nav></div></footer>
+<nav aria-label="Alt menü"><div><h2>Keşfet</h2><a href="/videolar">Videolar</a><a href="/yazilar">Yazılar</a><a href="/odak">Odak sayacı</a><a href="/haftalar">4.000 hafta</a><a href="/oyun">Bekle ve Gör</a><a href="/uygulama">Telefonuna kur</a></div><div><h2>Topluluk</h2><a href="/topluluk">Gönderiler</a><a href="/uyeler">Üyeler</a><a href="/takvim">Takvim</a><a href="/siralama">Sıralama</a></div><div><h2>Kanal</h2>${set('youtube') ? h`<a href="${set('youtube')}" rel="me noopener" target="_blank">YouTube</a>` : ''}${set('instagram') ? h`<a href="${set('instagram')}" rel="me noopener" target="_blank">Instagram</a>` : ''}${set('contact') ? h`<a href="mailto:${set('contact')}">E-posta</a>` : ''}<a href="/rss.xml">RSS</a></div><div><h2>Site</h2>${all('SELECT slug,title FROM pages ORDER BY rowid').map((p) => h`<a href="/sayfa/${p.slug}">${p.title}</a>`)}</div></nav></div></footer>
 <nav class="tabs" aria-label="Hızlı menü">${[['/', 'Ana sayfa', 'home'], ['/topluluk', 'Topluluk', 'talk'], ['/videolar', 'Videolar', 'video'], ['/yazilar', 'Yazılar', 'book'], ['/odak', 'Odak', 'timer']].map(([href, t, ic]) => h`<a href="${href}"${href === '/' ? (ctx.path === '/' ? raw(' aria-current="page"') : '') : cur(href)}>${icon(ic)}${t}</a>`)}</nav>
 <div class="toast" role="status" aria-live="polite">${ctx.flash}</div></body></html>`);
 }
