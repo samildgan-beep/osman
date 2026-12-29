@@ -12,13 +12,15 @@ namespace Hamal.Core
         public float Tight, ParTime;
         public Mod Mods;
         public string Address; public int Host;
+        /// Ev dayalı döşeli mi; mutfakta ne pişiyor
+        public bool Furnished; public Dish Dish;
         public Hostess Lady { get { return Hostess.All[Host]; } } public string Customer { get { return Lady.Name; } }
         public List<ItemDef> Items = new List<ItemDef>();
         public bool Has(Mod m) { return (Mods & m) != 0; }
         /// Aynı iş, güneşli gündüz: menü arkasındaki sahne için.
         public Contract Sunny() { var c = (Contract)MemberwiseClone(); c.Mods &= ~(Mod.Night | Mod.Rain | Mod.Blackout); return c; }
         public bool NeedsTeam { get { return Items.Exists(i => i.Team); } }
-        public BuildingPlan Plan() { return BuildingPlan.Create(Seed, Floor, Tight, Items); }
+        public BuildingPlan Plan() { return BuildingPlan.Create(Seed, Floor, Tight, Items, Furnished, Dish); }
     }
 
     public enum Up { Strength, Stamina, Strap, Blanket, Shoes, Headlamp, Partner, PartnerPower }
@@ -121,7 +123,15 @@ namespace Hamal.Core
                     var c = Roll(s, slot, new Rng(s.Seed + s.Day * 1009 + slot * 97 + attempt * 7919));
                     if (c != null) { o.Add(c); break; }
                 }
-            return o;
+            Homes(s.Day, o); return o;
+        }
+
+        /// Günün işlerinden biri döşeli evdedir, birinde yemek pişer; ikisi de sırayla başka işe denk gelir. Taşınılan evde kalan eşya olmaz.
+        static void Homes(int day, List<Contract> o)
+        {
+            if (o.Count == 0) return; Contract best = null; int most = -1;
+            for (int i = 0; i < o.Count && most < Furnisher.Full; i++) { var c = o[(day + i) % o.Count]; if (c.Has(Mod.MoveOut)) continue; c.Furnished = true; int n = c.Plan().Home.Score; c.Furnished = false; if (n > most) { most = n; best = c; } }
+            if (best != null && most >= Furnisher.Enough) best.Furnished = true; var k = o[(day + 1) % o.Count]; k.Dish = Cooking.Pick(k.Seed);
         }
 
         static Contract Roll(Save s, int slot, Rng r)

@@ -57,7 +57,7 @@ namespace Hamal.Core
                 for (float t = 0; t <= 1; t += .04f)
                 {
                     float x = wall == 1 ? x0 + gap + w : wall == 3 ? x1 - gap - w : Mathf.Lerp(x0 + gap + w, x1 - gap - w, t), z = wall == 0 ? z0 + gap + l : wall == 2 ? z1 - gap - l : Mathf.Lerp(z0 + gap + l, z1 - gap - l, t);
-                    if (Clear(p, room, x, z, w, l, d.Size.y, taken)) ok.Add(new Spot { Item = d.Id, Room = room, Yaw = yaw, Pos = new Vector3(x, p.FloorY + d.Size.y / 2 + .01f, z) });
+                    if (Clear(p, room, x, z, w, l, d.Size.y, taken) && (p.Home == null || p.Home.Reach(x, z, w, l, yaw))) ok.Add(new Spot { Item = d.Id, Room = room, Yaw = yaw, Pos = new Vector3(x, p.FloorY + d.Size.y / 2 + .01f, z) });
                 }
             }
             return ok.Count == 0 ? null : ok[rng.Int(0, ok.Count)];
@@ -68,7 +68,7 @@ namespace Hamal.Core
         {
             float y = p.FloorY; foreach (var b in p.Boxes) if (b.Kind == Solid.World && b.C.y - b.S.y / 2 < y + h && b.C.y + b.S.y / 2 > y + .03f && Hit(x, z, w + .02f, l + .02f, b.C.x, b.C.z, b.S.x / 2, b.S.z / 2)) return false;
             foreach (var s in taken) { var q = ItemCatalog.Get(s.Item).Size; bool side = Mathf.Abs(Mathf.Sin(s.Yaw * Mathf.Deg2Rad)) > .5f; if (Hit(x, z, w + .14f, l + .14f, s.Pos.x, s.Pos.z, (side ? q.z : q.x) / 2, (side ? q.x : q.z) / 2)) return false; }
-            foreach (var q in p.Decor) if (q.Solid && Hit(x, z, w + .08f, l + .08f, q.Pos.x, q.Pos.z, .3f, .3f)) return false; foreach (var q in p.Props) if (Mathf.Abs(q.Pos.y - y) < 1 && Hit(x, z, w + .1f, l + .1f, q.Pos.x, q.Pos.z, .2f, .2f)) return false;
+            foreach (var q in p.Decor) if (q.Solid && Hit(x, z, w + .08f, l + .08f, q.Pos.x, q.Pos.z, q.X + .04f, q.Z + .04f)) return false; foreach (var q in p.Props) if (Mathf.Abs(q.Pos.y - y) < 1 && Hit(x, z, w + .1f, l + .1f, q.Pos.x, q.Pos.z, .2f, .2f)) return false;
             // Kapıdan odaya giriş ve ev sahibinin yürüdüğü yol boş kalır
             int i = room == Room.Living ? 0 : room == Room.Bedroom ? 1 : 2; var path = HostPath.Route(p, i, (i + 1) % 3); for (float t = 0; t <= 1; t += .1f) { var a = Vector3.Lerp(path[0], path[1], t); if (Hit(x, z, w + .34f, l + .34f, a.x, a.z, 0, 0)) return false; }
             return !Hit(x, z, w + .55f, l + .75f, path[1].x, path[1].z, 0, 0);

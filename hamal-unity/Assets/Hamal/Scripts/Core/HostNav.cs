@@ -15,7 +15,7 @@ namespace Hamal.Core
         {
             p = plan; x0 = p.Ax0; w = Mathf.RoundToInt(p.AW / Cell); h = Mathf.RoundToInt(p.D / Cell); int n = w * h; wall = new bool[n]; cost = new float[n]; g = new float[n]; from = new int[n]; mark = new int[n]; shut = new int[n]; var solid = new List<Block>(); float y = p.FloorY;
             foreach (var b in p.Boxes) if (b.Kind == Solid.World && b.Pitch == 0 && b.C.y - b.S.y / 2 < y + 1.75f && b.C.y + b.S.y / 2 > y + .06f && b.C.x + b.S.x / 2 > x0 - .5f) solid.Add(new Block(b.C, b.S.x / 2, b.S.z / 2));
-            foreach (var d in p.Decor) if (d.Solid && Mathf.Abs(d.Pos.y - y) < .5f) solid.Add(new Block(d.Pos, .26f, .26f)); foreach (var q in p.Props) if (Mathf.Abs(q.Pos.y - y) < .5f) solid.Add(new Block(q.Pos, .16f, .16f));
+            foreach (var d in p.Decor) if (d.Solid && Mathf.Abs(d.Pos.y - y) < .5f) solid.Add(new Block(d.Pos, d.X, d.Z)); foreach (var q in p.Props) if (Mathf.Abs(q.Pos.y - y) < .5f) solid.Add(new Block(q.Pos, .16f, .16f));
             for (int i = 0; i < n; i++) { float near = 9; var c = At(i); foreach (var b in solid) near = Mathf.Min(near, Gap(c, b)); near = Mathf.Min(near, Mathf.Min(c.x - x0, p.Ax1 - c.x)); wall[i] = near < Body; cost[i] = 1 + Mathf.Clamp01((.42f - near) / .18f) * 1.5f; }
         }
 

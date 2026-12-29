@@ -7,7 +7,14 @@ namespace Hamal.Core
     public sealed class DoorSpec { public Vector3 Hinge; public float Width, Height, Yaw, OpenYaw; public bool Metal; }
     public sealed class PropSpec { public string Kind; public Vector3 Pos; public int Cost; }
     /// Hazır modelden dekor: Solid ise çarpışır.
-    public sealed class DecorSpec { public string Model; public Vector3 Pos; public float Yaw, Scale = 1; public bool Solid; }
+    public sealed class DecorSpec
+    {
+        public string Model; public Vector3 Pos; public float Yaw, Scale = 1; public bool Solid;
+        /// Döşeli evin eşyası mı (ölçüsü ItemCatalog.HomeSize'dan gelir)
+        public bool Home;
+        /// Yerde kapladığı alanın yarı boyu (dönmüş hâliyle)
+        public float X = .26f, Z = .26f;
+    }
     public struct LampSpec { public Vector3 Pos; public float Range; public bool Stair; }
 
     /// Tohumdan apartman üretir. Eşyaların hepsi geçene kadar merdiven ve kapıları genişletir.
@@ -28,6 +35,8 @@ namespace Hamal.Core
         public OpenSpot Gate;
         public readonly List<PropSpec> Props = new List<PropSpec>();
         public readonly List<DecorSpec> Decor = new List<DecorSpec>();
+        /// Döşeli evde eşyaların yerleşimi; boş evde null
+        public Furnisher Home;
         public readonly List<LampSpec> Lamps = new List<LampSpec>();
         public readonly List<Vector3> Switches = new List<Vector3>();
         public Vector3 PlayerSpawn, PartnerSpawn, CatA, CatB;
@@ -38,7 +47,7 @@ namespace Hamal.Core
         static readonly Color[] FacadeTints = { C(.92f,.76f,.6f), C(.74f,.83f,.78f), C(.9f,.85f,.72f), C(.83f,.7f,.68f) };
 
         /// Null dönerse eşyalar bu daireye yerleşmiyor demektir.
-        public static BuildingPlan Create(int seed, int floor, float tight, IList<ItemDef> items)
+        public static BuildingPlan Create(int seed, int floor, float tight, IList<ItemDef> items, bool furnished = false, Dish dish = Dish.None)
         {
             var rng = new Rng(seed);
             var p = new BuildingPlan { Floor = floor };
@@ -54,7 +63,10 @@ namespace Hamal.Core
             if (!p.AllFit(items)) return null;
             p.Measure();
             p.Build(rng);
-            return p.PlaceSpots(items) && p.PlaceTruck(items) ? p : null;
+            if (!p.PlaceSpots(items) || !p.PlaceTruck(items)) return null;
+            if (dish != Dish.None) p.Cook(dish);
+            if (furnished) new Furnisher(p, items, new Rng(seed ^ 0x3E71)).Run(); // kendi üreteci var: bina, döşeli olsun olmasın aynıdır
+            return p;
         }
 
         public bool AllFit(IList<ItemDef> items)

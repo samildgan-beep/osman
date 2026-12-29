@@ -43,7 +43,8 @@ namespace Hamal.Core
             var r = new List<Vector3>(); foreach (int f in new[] { -1, 1 }) foreach (int s in new[] { -1, 1 }) { r.Add(new Vector3(s * .36f, -.1f, f * Z)); r.Add(new Vector3(-.1f, s * .36f, f * Z)); r.Add(new Vector3(.1f, s * .36f, f * Z)); } return r.ToArray();
         }
 
-        public static List<Box> Model(ItemDef d)
+        /// belt: taşıma kayışı sarılı mı (evde duran eşyada yoktur)
+        public static List<Box> Model(ItemDef d, bool belt = true)
         {
             if (d.Art) return new List<Box> { new Box(Vector3.zero, d.Size, Mat.Cardboard, C(.7f,.6f,.5f), Solid.Visual) }; // ağı dosyadan gelir; bu yalnızca kapladığı yer
             var b = new B { X = d.Size.x/2, Y = d.Size.y/2, Z = d.Size.z/2 }; float X = b.X, Y = b.Y, Z = b.Z;
@@ -131,7 +132,7 @@ namespace Hamal.Core
                     b.P(-X+.09f,-Y+.16f,-.032f,X-.09f,-.16f,-.022f,Mat.Enamel,k*1.3f,Form.Box,.006f); for (int i=-1;i<=1;i++) { b.M(i*.075f,-Y+.1f,.02f,.035f,.012f,.1f,Mat.Metal,Brass,Form.Ball); } b.P(-.14f,.2f,-.0225f,.14f,.235f,-.0205f,Mat.Metal,Brass,Form.Box,-1); break;
                 }
             }
-            if (d.Id == "wardrobe" || d.Id == "fridge") Belt(b, d); return b.O;
+            if (belt && (d.Id == "wardrobe" || d.Id == "fridge")) Belt(b, d); return b.O;
         }
         static void Belt(B b, ItemDef d)
         {
