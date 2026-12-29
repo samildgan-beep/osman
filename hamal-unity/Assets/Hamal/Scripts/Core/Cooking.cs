@@ -16,20 +16,20 @@ namespace Hamal.Core
         public static string Name(Dish d) { return d == Dish.Beans ? L.T("kuru fasulye", "bean stew") : d == Dish.Soup ? L.T("mercimek çorbası", "lentil soup") : d == Dish.Meatballs ? L.T("köfte", "meatballs") : L.T("menemen", "menemen"); }
         public static string Smell(Dish d) { return L.T("Mutfakta " + Name(d) + " pişiyor, mis gibi kokuyor!", "Something smells great: " + Name(d) + " on the stove!"); }
 
-        public const int Plume = 22, Haze = 12; public const float Life = 3.4f, HazeLife = 14;
+        public const int Plume = 30, Haze = 12; public const float Life = 3.4f, HazeLife = 14;
         static float Hash(int n) { float s = Mathf.Sin(n * 12.9898f + 4.1f) * 43758.547f; return s - Mathf.FloorToInt(s); }
         /// Bir kaynaktan yükselen i. bulutçuk. window: pencerenin yönü (kaynaktan), draught 0..1: ne kadar açık.
         public static Puff Rise(SteamSpec s, int i, float time, Vector3 window, float draught)
         {
-            float life = Life * (.8f + .4f * Hash(i + 3)), at = time / life + i / (float)Plume; int turn = Mathf.FloorToInt(at); float u = at - turn; int k = i * 31 + turn * 7; float up = 1.32f * (1 - (1 - u) * (1 - u) * (.55f + .45f * (1 - u))), sway = u * (.1f + .12f * Hash(k));
+            float life = Life * (.8f + .4f * Hash(i + 3)), at = time / life + i / (float)Plume; int turn = Mathf.FloorToInt(at); float u = at - turn; int k = i * 31 + turn * 7; float up = 1.32f * u * (1.3f - .3f * u), sway = u * (.1f + .12f * Hash(k));
             var v = new Vector3((Hash(k + 1) - .5f) * .1f + Mathf.Sin(time * .7f + k) * sway - u * u * .28f, up, (Hash(k + 2) - .5f) * .1f + Mathf.Cos(time * .55f + k * 1.7f) * sway); window.y = -.15f; v += window * (draught * u * u * .75f);
-            float fade = Mathf.Clamp01(u / .1f) * (1 - u) * Mathf.Sqrt(1 - u); return new Puff { At = s.Pos + v, Size = Mathf.Lerp(.09f, .52f, u) * (.85f + .3f * Hash(k + 4)), Alpha = fade * s.Power * Mathf.Lerp(.42f, .3f, s.Smoke), Spin = k * 1.3f + u * (Hash(k + 5) - .5f) * 2 };
+            float fade = Mathf.Clamp01(u / .05f) * (1 - u) * Mathf.Sqrt(1 - u); return new Puff { At = s.Pos + v, Size = Mathf.Lerp(.15f, .6f, u) * (.85f + .3f * Hash(k + 4)), Alpha = fade * s.Power * Mathf.Lerp(.85f, .7f, s.Smoke), Spin = k * 1.3f + u * (Hash(k + 5) - .5f) * 2 };
         }
         /// Mutfağın tavanında biriken ince pus; pencere açılınca dağılır.
         public static Puff Drift(BuildingPlan p, int i, float time, float draught)
         {
             float at = time / HazeLife + i / (float)Haze; int turn = Mathf.FloorToInt(at); float u = at - turn; int k = i * 17 + turn * 5; float x0 = p.Ax0 + .6f, x1 = p.MidX - .7f, z0 = p.BackZ + .6f, z1 = p.D - .6f; var v = new Vector3(Mathf.Lerp(x1, Mathf.Lerp(x0, x1, Hash(k)), Mathf.Sqrt(u)), p.FloorY + 2.02f + .22f * Hash(k + 1), Mathf.Lerp(z0, z1, Mathf.Lerp(.7f, Hash(k + 2), u)));
-            return new Puff { At = v, Size = 1.1f + .5f * u, Alpha = .1f * Mathf.Sin(u * Mathf.PI) * (1 - .85f * draught), Spin = k + u * .5f };
+            return new Puff { At = v, Size = 1.1f + .5f * u, Alpha = .13f * Mathf.Sin(u * Mathf.PI) * (1 - .85f * draught), Spin = k + u * .5f };
         }
     }
 

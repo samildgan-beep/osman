@@ -8,7 +8,7 @@ namespace Hamal
     {
         public ItemDef Def; public Rigidbody Body; public Collider Col; public float Condition = 1; public int Carriers; public bool Delivered, Broken; /// Ek görev eşyası; Open olana dek tutulamaz
         public bool Extra, Open; public Spot Goal; public float LastHit = -9;
-        Job job; float born, scrape, slump; bool cut;
+        Job job; float born, scrape, slump; bool cut; Vector3 vel, spin, safe; bool rested;
 
         public static ItemBody Create(Job job, ItemDef d, Vector3 pos, float yaw)
         {
@@ -22,19 +22,23 @@ namespace Hamal
 
         void FixedUpdate()
         {
+            vel = Compat.Vel(Body); spin = Body.angularVelocity; // çarpmadan önceki hız: çarpışma olayı geldiğinde hız çoktan değişmiştir
+            if (Carriers == 0 && !Body.isKinematic) { if (vel.sqrMagnitude < .001f && transform.position.y > -.5f) { safe = transform.position; rested = true; } else if (transform.position.y < -4 && rested) { Compat.Halt(Body); Body.position = safe + Vector3.up * .1f; Body.rotation = Quaternion.identity; } } // dünyanın dışına düşen eşya son durduğu yere döner
             if (!Delivered) Hurt(DamageRules.Tilt(Def, transform.up.y, Time.fixedDeltaTime), transform.position, false);
         }
 
         void OnCollisionEnter(Collision c)
         {
             if (Time.time - born < 1.5f || Delivered || c.collider.gameObject.layer == Layers.Person) return;
-            var p = c.GetContact(0); float speed = Mathf.Abs(Vector3.Dot(c.relativeVelocity, p.normal)); if (speed < .25f) return;
+            var p = c.GetContact(0); float speed = c.rigidbody ? Mathf.Abs(Vector3.Dot(c.relativeVelocity, p.normal)) : 0; var mid = Body.worldCenterOfMass;
+            for (int i = 0; i < c.contactCount; i++) { var k = c.GetContact(i); float s = LoadMath.Approach(vel, spin, k.point - mid, k.normal); if (s > speed) { speed = s; p = k; } } // dönerken duvara vuran uç da sayılır
+            if (speed < .25f) return;
             var prop = c.collider.GetComponentInParent<Prop>(); if (prop) { prop.Hit(speed); if (prop.Soft) return; }
             Sfx.Play(Def.Room == Room.Kitchen || Def.Room == Room.Bath ? "clang" : "thud", p.point, Mathf.Clamp01(speed / 3), Mathf.Lerp(1.25f, .7f, Def.Mass / 100));
             if (Carriers == 0 && speed > 1.3f && p.normal.y > .5f) job.Dropped(this);
             float loss = Mathf.Min(Condition, DamageRules.Hit(Def, speed, Mathf.Abs(Vector3.Dot(transform.forward, p.normal)), job.Save.Softness)); bool wall = false;
             Hurt(loss, p.point, true); if (loss > .004f) Crush(p.point, p.normal, loss);
-            if (c.collider.gameObject.layer == Layers.World && Mathf.Abs(p.normal.y) < .5f) { wall = DamageRules.WallHit(speed, Def.Mass); if (wall) { job.Bumps++; Fx.Scuff(p.point, p.normal, job.transform); } }
+            if (c.collider.gameObject.layer == Layers.World && Mathf.Abs(p.normal.y) < .5f) { wall = DamageRules.WallHit(speed, Def.Mass); if (wall) { job.Bumps++; if (!c.collider.GetComponent<Furniture>()) Fx.Scuff(p.point, p.normal, job.transform); } }
             if (c.collider.gameObject.layer == Layers.World) job.Touched(this, p.point, p.normal, loss, wall);
         }
 

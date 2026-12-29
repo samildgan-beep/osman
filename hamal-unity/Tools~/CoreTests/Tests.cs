@@ -22,7 +22,8 @@ static class Tests
         if (a.Length > 0 && a[0] == "host") { Parallel.Invoke(Voices, Moods, Bargains, () => Gestures(0), () => Gestures(1), () => Gestures(2), () => Gestures(3), () => Gestures(4), () => Days(0), () => Days(1), () => Days(2), () => Days(3)); Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "home") { Parallel.Invoke(() => Homes(1), () => Homes(61), Steam, HomeOffers, () => Days(0, true), () => Days(1, true)); Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1; }
         if (a.Length > 1 && a[0] == "dump") { Dump(a[1]); return 0; }
-        Parallel.Invoke(Items, () => Homes(1), () => Homes(61), Steam, HomeOffers, Buildings, Openings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, Ways, Bargains, Voices, Moods, () => Gestures(0), () => Gestures(1), () => Gestures(2), () => Gestures(3), () => Gestures(4), () => Days(0), () => Days(1), () => Days(2), () => Days(3), () => Days(0, true), () => Days(1, true), Sides, Pot, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
+        if (a.Length > 0 && a[0] == "back") { Strains(); Loads(); Shift(); Carry(); PutDown(); Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1; }
+        Parallel.Invoke(Items, () => Homes(1), () => Homes(61), Steam, HomeOffers, Buildings, Openings, Economy, Carry, Damage, Dents, PutDown, Shift, Strains, Loads, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, Ways, Bargains, Voices, Moods, () => Gestures(0), () => Gestures(1), () => Gestures(2), () => Gestures(3), () => Gestures(4), () => Days(0), () => Days(1), () => Days(2), () => Days(3), () => Days(0, true), () => Days(1, true), Sides, Pot, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
         Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1;
     }
 
@@ -262,11 +263,33 @@ static class Tests
             {
                 if (rests && !rest && (back > BackRules.Ache || st < 15)) { rest = true; breaks++; } if (rest && st > 95 && back < 8) rest = false;
                 float v = rest ? 0 : 1.75f * CarryMath.SpeedFactor(load) * BackRules.Speed(back) * BackRules.Spent(st); x += v * dt; if (!rest) slowest = Mathf.Min(slowest, v);
-                st = Mathf.Clamp(st + CarryMath.StaminaRate(rest ? 0 : load, v > .3f) * dt, 0, 100); back = Mathf.Clamp(back + BackRules.Rate(rest ? 0 : load, st / 100, true, rest, v > .3f) * dt, 0, 100); maxBack = Mathf.Max(maxBack, back);
+                st = Mathf.Clamp(st + CarryMath.StaminaRate(rest ? 0 : load, v > .3f) * dt, 0, 100); back = Mathf.Clamp(back + BackRules.Rate(rest ? 0 : Pose(it, it.Mass, false, 0, 1 - st / 100).Level, rest ? 0 : load, st / 100, true, rest, v > .3f) * dt, 0, 100); maxBack = Mathf.Max(maxBack, back);
             }
             Ok(x >= 60, $"60 metre bitmedi (dinlenme={rests}) {x:F0}"); Ok(slowest > .15f, "tamamen durdu " + slowest); if (rests) Ok(maxBack < BackRules.Bad && breaks > 0 && breaks < 9, $"dinlenen adam {maxBack:F0} ağrı, {breaks} mola"); else Ok(maxBack > BackRules.Bad, "dinlenmeyenin beli ağrımadı " + maxBack); Console.WriteLine($"60 m, {it.Mass} kg, {(rests ? "dinlenerek" : "dinlenmeden")}: {t:F0} sn, en çok bel ağrısı {maxBack:F0}, {breaks} mola, en yavaş {slowest:F2} m/s");
         }
-        Ok(BackRules.Drop(60) > BackRules.Drop(6) && BackRules.Rate(.2f, 1, true, false, true) < 0, "hafif yük bel ağrıtmaz"); Ok(BackRules.Rate(1, 0, false, false, true) < -5, "eli boşken bel ağrımamalı");
+        Ok(BackRules.Drop(60) > BackRules.Drop(6) && BackRules.Rate(.6f, .2f, 1, true, false, true) < 0, "hafif yük bel ağrıtmaz"); Ok(BackRules.Rate(2, 1, 0, false, false, true) < -5, "eli boşken bel ağrımamalı");
+    }
+
+    /// Oyundaki ölçümün aynısı: eşya kucakta ya da yerden kaldırılırken, tek başına ya da iki kişi.
+    static Strain Pose(ItemDef d, float mass, bool low, float slope, float tired, bool two = false, int pose = -1)
+    {
+        if (pose < 0) pose = GripTable.Nearest(Quaternion.identity); var q = GripTable.Pose(pose); var ext = CarryMath.Extents(q, d.Size); float lift = low ? ext.y - LiftMath.Rest(ext) : 0, ahead = Ahead(d, pose, lift); var c = new Vector3(0, LiftMath.Rest(ext) + lift, ahead);
+        var h = new[] { 0, 1 }.Select(s => c + q * GripTable.Hold(d, pose, s).Pos).ToArray(); var mid = (h[0] + h[1]) / 2; return new Strain { Up = mass * 9.81f, Reach = two ? mid.z : c.z, Hand = mid.y, Slope = slope, Tired = tired };
+    }
+    static void Strains()
+    {   // Bel yükü: hafif eşya hiçbir anda uyarmaz, ağır eşya yerden kalkarken uyarır; ikinci kişi, omuz ve sırt gerçekten rahatlatır
+        Console.WriteLine("bel yükü (1 = güvenli sınır)   düz  yerden  merdiven  iki kişi düz/yerden");
+        foreach (var d in ItemCatalog.All.OrderBy(d => d.Mass))
+        {
+            float m = Mathf.Min(d.Mass, 43); var flat = Pose(d, m, false, 0, 0); var low = Pose(d, m, true, 0, 0); var up = Pose(d, m, false, .6f, 0); var f2 = Pose(d, d.Mass / 2, false, 0, 0, true); var l2 = Pose(d, d.Mass / 2, true, 0, 0, true);
+            Console.WriteLine($"  {d.Id,-11} {d.Mass,4} kg  {flat.Level:F2} {low.Level:F2} {up.Level:F2}   {f2.Level:F2} {l2.Level:F2}  {flat.Why()} {low.Why()} {up.Why()} el {flat.Hand:F2}/{low.Hand:F2} uzak {flat.Reach:F2}");
+            Ok(up.Level > flat.Level && low.Level > flat.Level, d.Id + " merdiven ve eğilme daha çok zorlamalı"); Ok(f2.Level < flat.Level, d.Id + " iki kişiyle rahatlamalı"); if (d.Mass <= 17) Ok(Mathf.Max(low.Level, up.Level) < Strain.Warn, d.Id + " hafif eşyada uyarı"); if (d.Mass >= 35) Ok(up.Level > Strain.Warn && up.Why() != Cause.None, d.Id + " merdivende uyarı yok");
+        }
+        var desk = ItemCatalog.Get("desk"); var b = Pose(desk, 35, false, 0, 0); var s = b; s.Hand = .1f; Ok(Pose(ItemCatalog.Get("books"), 24, true, 0, 0).Why() == Cause.Bend, "neden: eğilme"); s = b; s.Reach = .36f; s.Slope = .6f; Ok(s.Why() == Cause.Stairs, "neden: merdiven"); s = b; s.Reach = .36f; s.Twist = 45; Ok(s.Why() == Cause.Twist, "neden: bükülme " + s.Why()); s = b; s.Reach = .36f; s.Across = 380; Ok(s.Why() == Cause.Jam, "neden: sıkışma " + s.Why()); s = b; s.Reach = .36f; s.Hand = 1.8f; Ok(s.Why() == Cause.High, "neden: yüksek"); s = b; s.Reach = .36f; s.Tired = 1; Ok(s.Why() == Cause.Tired, "neden: yorgun " + s.Why());
+        s = new Strain { Up = 68 * 9.81f, Reach = .7f, Hand = .3f, Top = 1 }; Ok(s.Level < 1, "makine sırtta güvenli olmalı " + s.Level); Ok(new Strain { Hand = 0, Slope = 1, Tired = 1, Twist = 90 }.Level == 0, "eli boşken bel yükü olmamalı");
+        foreach (Cause c in Enum.GetValues(typeof(Cause))) for (int i = 0; i < 16; i++) Ok(Strain.What(c).Length > 5 && Strain.Fix(c, (i & 1) > 0, (i & 2) > 0, (i & 4) > 0, (i & 8) > 0).Length > 5, "bel uyarısı metni");
+        // Uyarı: anlık sıçramada çıkmaz, sürerse yarım saniye dolayında çıkar, bırakınca söner
+        var heavy = Pose(desk, 35, true, 0, 0); var al = new StrainAlarm(); for (int i = 0; i < 15; i++) al.Step(heavy, .01f); for (int i = 0; i < 200; i++) { al.Step(default, .01f); Ok(!al.On, "kısa sıçramada uyarı"); } int at = 0, starts = 0; for (int i = 1; i <= 300; i++) if (al.Step(heavy, .01f)) { at = i; starts++; } Ok(starts == 1 && at > 30 && at < 90, $"uyarı zamanı {at} {starts}"); for (int i = 0; i < 400; i++) al.Step(default, .01f); Ok(!al.On, "uyarı sönmüyor");
     }
 
     static void Advice()
@@ -469,9 +492,9 @@ static class Tests
             var p = BuildingPlan.Create(11, 1, .3f, new List<ItemDef> { ItemCatalog.Get("box") }, false, dish)!; if (dish == Dish.None) { Ok(p.Steams.Count == 0, "pişmeyen yemek tütüyor"); continue; } Ok(p.Steams.Count == 2 && Cooking.Name(dish).Length > 3, "ocak " + dish); var win = p.KitchenWindow - p.Stove; float top = p.FloorY + BuildingPlan.H - BuildingPlan.Slab, seen = 0, shut = 0, open = 0; int cnt = 0;
             foreach (var s in p.Steams) foreach (float d in new[] { 0f, 1f }) for (int i = 0; i < Cooking.Plume; i++) for (float t = 0; t < 12; t += .05f)
             {
-                var a = Cooking.Rise(s, i, t, win, d); var b = Cooking.Rise(s, i, t + .016f, win, d); Ok(a.At.y >= s.Pos.y - .01f && a.At.y < top - .1f && a.Alpha >= 0 && a.Alpha < .5f && a.Size > .05f && a.Size < .7f, $"bulut {dish} {a.At} {a.Alpha}"); if (b.Size >= a.Size) Ok((b.At - a.At).magnitude < .06f, "buhar sıçradı"); else Ok(a.Alpha < .03f && b.Alpha < .03f, $"buhar birden kayboldu {a.Alpha}"); Ok(a.At.x < p.MidX - .3f && a.At.x > p.Ax0 && a.At.z < p.D, "buhar duvarda"); seen = Mathf.Max(seen, a.Alpha); float z = a.At.z; if (d == 0) shut += z; else open += z; cnt++;
+                var a = Cooking.Rise(s, i, t, win, d); var b = Cooking.Rise(s, i, t + .016f, win, d); Ok(a.At.y >= s.Pos.y - .01f && a.At.y < top - .1f && a.Alpha >= 0 && a.Alpha < .86f && a.Size > .05f && a.Size < .75f, $"bulut {dish} {a.At} {a.Alpha}"); if (b.Size >= a.Size) Ok((b.At - a.At).magnitude < .06f, "buhar sıçradı"); else Ok(a.Alpha < .1f && b.Alpha < .12f, $"buhar birden kayboldu {a.Alpha}"); Ok(a.At.x < p.MidX - .3f && a.At.x > p.Ax0 && a.At.z < p.D, "buhar duvarda"); seen = Mathf.Max(seen, a.Alpha); float z = a.At.z; if (d == 0) shut += z; else open += z; cnt++;
             }
-            Ok(seen > .1f, "buhar görünmüyor"); Ok(open > shut + cnt * .1f, "açık pencereye akmıyor"); for (int i = 0; i < Cooking.Haze; i++) for (float t = 0; t < 40; t += .2f) { var a = Cooking.Drift(p, i, t, 0); Ok(a.At.x > p.Ax0 + .3f && a.At.x < p.MidX - .3f && a.At.z > p.BackZ + .3f && a.At.z < p.D - .3f && a.Alpha <= .101f, "pus mutfaktan taştı"); }
+            Ok(seen > .1f, "buhar görünmüyor"); Ok(open > shut + cnt * .1f, "açık pencereye akmıyor"); for (int i = 0; i < Cooking.Haze; i++) for (float t = 0; t < 40; t += .2f) { var a = Cooking.Drift(p, i, t, 0); Ok(a.At.x > p.Ax0 + .3f && a.At.x < p.MidX - .3f && a.At.z > p.BackZ + .3f && a.At.z < p.D - .3f && a.Alpha <= .131f, "pus mutfaktan taştı"); }
         }
     }
 
@@ -602,6 +625,34 @@ static class Tests
         Ok(CarryMath.StaminaRate(1, true) < CarryMath.StaminaRate(.5f, true) && CarryMath.StaminaRate(0, false) > 0, "dayanıklılık");
     }
 
+    static void Loads()
+    {   // Sıkışan eşya: el hedefi duvarın içinde kalsa da eşya aşağı sarkmaz
+        foreach (var d in ItemCatalog.All) { if (d.Team) continue; foreach (float push in new[] { .12f, .2f, .35f }) { float y = 0, v = 0; for (int i = 0; i < 300; i++) { float F = -9.81f * d.Mass; for (int h = 0; h < 2; h++) F += CarryMath.Hand(new Vector3(0, 0, push), new Vector3(0, y, 0), new Vector3(0, v, 0), Vector3.zero, d.Mass / 2, 215).y; v += F / d.Mass * .01f; y += v * .01f; } Ok(y > -.02f, $"{d.Id} duvara dayanınca {-y * 100:F0} cm sarkıyor"); } }
+        // Tek kişiye ağır eşya kalkmaz ama sürünür (yerde sürtünme .19)
+        foreach (var id in new[] { "washer", "fridge", "wardrobe", "sofa" }) { var d = ItemCatalog.Get(id); float v = 0; for (int i = 0; i < 200; i++) { var f = CarryMath.Hand(new Vector3(0, .3f, .3f), Vector3.zero, new Vector3(0, 0, v), Vector3.zero, d.Mass / 2, 215) * 2; float n0 = d.Mass * 9.81f - f.y; Ok(n0 > 0, id + " tek kişiyle kalkıyor"); v = Mathf.Max(0, v + (f.z - .19f * n0) / d.Mass * .01f); } Ok(v > .1f, id + " sürünmüyor"); }
+        // Pay: toplam hep 1; merdivende alttaki çok taşır; güçsüz kişi gücünü aşmaz
+        Ok(Mathf.Abs(LoadMath.Share(700, 600, 600, 0, 1.4f, .3f) - .5f) < .001f, "düz yerde eşit pay"); Ok(LoadMath.Share(700, 600, 600, .7f, 1.4f, .3f) > .55f && LoadMath.Share(700, 600, 600, -.7f, 1.4f, .3f) < .45f, "merdivende alttaki çok taşımalı"); int tight = 0;
+        foreach (var d in ItemCatalog.All) for (int a = 0; a <= 6; a++) for (int b = 0; b <= 4; b++)
+        {
+            var s = new Save(); s.Levels[(int)Up.Strength] = a; s.Levels[(int)Up.Partner] = 1; s.Levels[(int)Up.PartnerPower] = b; if (!Company.CanLift(s, d)) continue; float w = d.Mass * 9.81f, k = LoadMath.Share(w, s.Strength, s.PartnerStrength, 0, 1.2f, .3f); Ok(k * w <= s.Strength * 1.001f && (1 - k) * w <= s.PartnerStrength * 1.001f, $"{d.Id} payı gücü aşıyor {k:F2}"); if (k < .499f) { tight++; Hang(d, s, k); }
+        }
+        Ok(tight > 0, "eşit bölünemeyen iş denenmedi");
+        // Çarpma: merkezi duran, dönen kanepenin ucu duvara gerçek hızıyla çarpar; uzaklaşan uç çarpmaz
+        var tip = new Vector3(.97f, 0, 0); Ok(Mathf.Abs(LoadMath.Approach(Vector3.zero, new Vector3(0, 2, 0), tip, Vector3.forward) - 1.94f) < .01f, "dönen ucun hızı"); Ok(LoadMath.Approach(Vector3.zero, new Vector3(0, 2, 0), tip, Vector3.back) == 0, "uzaklaşan uç"); Ok(LoadMath.Approach(new Vector3(0, -3, 0), Vector3.zero, tip, Vector3.up) == 3, "düşme hızı");
+        Console.WriteLine($"taşıma: eşit bölünemeyen {tight} ekipte eşya kalkıyor");
+    }
+    /// İki kişi, paylar eşit değil: uçlardan tutulan katı cisim kalkmalı ve düz durmalı.
+    static void Hang(ItemDef d, Save s, float part)
+    {
+        Vector3 ext = d.Size / 2; float y = 0, v = 0, a = 0, w = 0, len = Mathf.Max(.1f, ext.z - Mathf.Min(ext.z, .34f)), I = d.Mass / 12 * (d.Size.y * d.Size.y + d.Size.z * d.Size.z);
+        for (int i = 0; i < 800; i++)
+        {
+            float goal = Mathf.Min(i * .003f, .3f), F = -9.81f * d.Mass, T = 0; for (int h = 0; h < 2; h++) { float m = h == 0 ? 1 : -1, f = CarryMath.Hand(new Vector3(0, goal, 0), new Vector3(0, y + m * len * Mathf.Sin(a), 0), new Vector3(0, v + m * len * w, 0), Vector3.zero, d.Mass * (h == 0 ? part : 1 - part) / 2, (h == 0 ? s.Strength : s.PartnerStrength) / 2).y * 2; F += f; T += m * len * f; }
+            T += Mathf.Clamp(CarryMath.SafeInertia(d.Size, d.Mass) * (-100 * Mathf.Clamp(a, -.8f, .8f) - 20 * w), -s.Wrist, s.Wrist); v += F / d.Mass * .01f; y += v * .01f; w += T / I * .01f; a += w * .01f;
+        }
+        Ok(y > .2f && Mathf.Abs(a) < .2f, $"{d.Id} iki kişiyle kalkmıyor: {y:F2} m, eğim {a * 57:F0}° (güç {s.Strength}+{s.PartnerStrength}, pay {part:F2})");
+    }
+
     static void Damage()
     {
         var tv = ItemCatalog.Get("tv"); var sofa = ItemCatalog.Get("sofa");
@@ -675,9 +726,9 @@ static class Tests
         foreach (var w in new[] { "elif", "pelin", "ayla", "nermin", "muzeyyen" }) { Human("sar-" + w, w, h => Play(h, q => { q.Both(Gesture.Hug); Aim(q, new Vector3(0, 1.3f, .37f)); q.Tilt = 14; }, look: new Vector3(0, 1.5f, .4f))); Human("sar-" + w, "usta", h => { for (int i = 0; i < 40; i++) h.Step(new Vector3(0, 0, .37f), 180, default, 0, 0, null, new Vector3(0, 1.5f, -3), _ => 0, i * .016f, .016f); return h; }); Pose("bel-" + w, w, q => { q.Both(Gesture.Hip); q.Hip = 1; }); Pose("boyun-" + w, w, q => { q.One(1, Gesture.Neck, Gesture.Hip); q.Hip = -1; }); }
         foreach (int k in Enumerable.Range(0, 6)) Human("cizgi" + k, "elif", h => Play(h, q => { }, new Vector3(0, 0, 1.15f), 120 + k * 9));
         string tut = Environment.GetEnvironmentVariable("TUT") ?? ""; if (tut != "") foreach (var it in ItemCatalog.All) { int k = int.Parse(tut); Held($"t{k}-{it.Id}", it, k == 0 ? -1 : k, 0); }
-        var puffs = new List<Puff>(); foreach (var q in p.Steams) for (int i = 0; i < Cooking.Plume; i++) puffs.Add(Cooking.Rise(q, i, 20, p.KitchenWindow - p.Stove, ajar)); if (p.Dish != Dish.None) for (int i = 0; i < Cooking.Haze; i++) puffs.Add(Cooking.Drift(p, i, 20, ajar));
+        var puffs = new List<Puff>(); var grey = new List<float>(); foreach (var q in p.Steams) for (int i = 0; i < Cooking.Plume; i++) { puffs.Add(Cooking.Rise(q, i, 20, p.KitchenWindow - p.Stove, ajar)); grey.Add(q.Smoke); } if (p.Dish != Dish.None) for (int i = 0; i < Cooking.Haze; i++) puffs.Add(Cooking.Drift(p, i, 20, ajar));
         string spots = string.Join(",", p.Spots.Concat(p.TruckSpots).Select(s => $"[\"{s.Item}\",{s.Pos.x},{s.Pos.y},{s.Pos.z},{s.Yaw}]"));
-        File.WriteAllText(Path.Combine(dir, "meshes.json"), $"{{\"SW\":{p.SW},\"S0\":{p.S0},\"D\":{p.D},\"Y\":{p.FloorY},\"Ax0\":{p.Ax0},\"Ax1\":{p.Ax1},\"MidX\":{p.MidX},\"CorrZ\":{p.CorrZ},\"BackZ\":{p.BackZ},\"posts\":[{string.Join(",", p.LampPosts.Select(q => $"[{q.x},{q.y},{q.z}]"))}],\"lamps\":[{string.Join(",", p.Lamps.Select(q => $"[{q.Pos.x},{q.Pos.y},{q.Pos.z}]"))}],\"spots\":[{spots}],\"women\":[{string.Join(",", women.Select(n => $"\"{n}\""))}],\"carry\":{{{carry}}},\"models\":[{string.Join(",", mod)}],\"decor\":[{decor}],\"puffs\":[{string.Join(",", puffs.Select(q => $"[{q.At.x},{q.At.y},{q.At.z},{q.Size},{q.Alpha},{q.Spin}]"))}],\"humans\":[{string.Join(",", hum)}],\"meshes\":[{string.Join(",", js)}]}}");
+        File.WriteAllText(Path.Combine(dir, "meshes.json"), $"{{\"SW\":{p.SW},\"S0\":{p.S0},\"D\":{p.D},\"Y\":{p.FloorY},\"Ax0\":{p.Ax0},\"Ax1\":{p.Ax1},\"MidX\":{p.MidX},\"CorrZ\":{p.CorrZ},\"BackZ\":{p.BackZ},\"posts\":[{string.Join(",", p.LampPosts.Select(q => $"[{q.x},{q.y},{q.z}]"))}],\"lamps\":[{string.Join(",", p.Lamps.Select(q => $"[{q.Pos.x},{q.Pos.y},{q.Pos.z}]"))}],\"spots\":[{spots}],\"women\":[{string.Join(",", women.Select(n => $"\"{n}\""))}],\"carry\":{{{carry}}},\"models\":[{string.Join(",", mod)}],\"decor\":[{decor}],\"puffs\":[{string.Join(",", puffs.Select((q, i) => $"[{q.At.x},{q.At.y},{q.At.z},{q.Size},{q.Alpha},{q.Spin},{(i < grey.Count ? grey[i] : .4f)}]"))}],\"humans\":[{string.Join(",", hum)}],\"meshes\":[{string.Join(",", js)}]}}");
         Console.WriteLine($"üçgen: sahne {level:N0}, toplam {tris:N0}");
     }
 }

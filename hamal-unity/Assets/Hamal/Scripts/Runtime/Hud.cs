@@ -81,7 +81,7 @@ namespace Hamal
 
         static string Mods(Contract c)
         {
-            var s = new System.Collections.Generic.List<string>(); if (c.Has(Mod.Night)) s.Add(L.T("Gece", "Night")); if (c.Has(Mod.Rain)) s.Add(L.T("Yağmur", "Rain")); if (c.Has(Mod.Rush)) s.Add(L.T("Acele", "Rush")); if (c.Has(Mod.Cat)) s.Add(L.T("Kedi var", "Cat")); if (c.Has(Mod.Blackout)) s.Add(L.T("Elektrik kesik", "Blackout")); return string.Join("  ·  ", s.ToArray());
+            var s = new System.Collections.Generic.List<string>(); if (c.Has(Mod.Night)) s.Add(L.T("Gece", "Night")); if (c.Has(Mod.Rain)) s.Add(L.T("Yağmur", "Rain")); if (c.Has(Mod.Rush)) s.Add(L.T("Acele", "Rush")); if (c.Has(Mod.Cat)) s.Add(L.T("Kedi var", "Cat")); if (c.Has(Mod.Blackout)) s.Add(L.T("Elektrik kesik", "Blackout")); if (c.Furnished) s.Add(L.T("Döşeli ev", "Furnished")); if (c.Dish != Dish.None) s.Add(L.T("Yemek pişiyor", "Cooking")); return string.Join("  ·  ", s.ToArray());
         }
 
         void Shop()
@@ -111,7 +111,7 @@ namespace Hamal
             // Dayanıklılık ve yük
             float cx = W / 2; Text(new Rect(cx - 170, H - 78, 340, 22), p.Item ? L.T("Yük %", "Load ") + Mathf.RoundToInt(p.Load * 100) + L.T("", "%") : (j.Partner ? p.Name + " · " : "") + L.T("Dayanıklılık", "Stamina"), 16, p.Load > .85f ? Red : Paper, TextAnchor.MiddleCenter); Bar(new Rect(cx - 170, H - 52, 340, 22), p.Stamina / p.StaminaMax, p.Stamina < p.StaminaMax * .25f ? (Time.unscaledTime % .5f < .25f ? Red : Amber) : Green); if (j.Partner && j.Partner.Item) { Text(new Rect(cx - 170, H - 122, 340, 20), j.Partner.Name, 14, Dim, TextAnchor.MiddleCenter); Bar(new Rect(cx - 110, H - 102, 220, 13), j.Partner.Stamina / j.Partner.StaminaMax, Amber); }
             var it = p.Item ? p.Item : p.Focus; if (it) { var r = new Rect(W - 320, 18, 300, 92); if (GameInput.Touch) r.x = W / 2 - 150; Box(r, new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(r.x + 18, r.y + 10, 200, 30), it.Def.Name, 22, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(r.x + 18, r.y + 13, 264, 26), it.Def.Mass + " kg", 18, it.Def.Team ? Amber : Dim, TextAnchor.UpperRight); Bar(new Rect(r.x + 18, r.y + 46, 264, 14), it.Condition, it.Condition > .8f ? Green : it.Condition > .4f ? Amber : Red); Text(new Rect(r.x + 18, r.y + 64, 270, 22), (it.Def.KeepUpright ? L.T("Dik taşı  ", "Keep upright  ") : "") + (it.Def.Fragile > .7f ? L.T("Kırılgan", "Fragile") : ""), 15, Amber); }
-            Favour(j); Ache(j, p); Arrow(j, p); Hint(p); Touching(j, p); Speech(j); Marks(p); Opening(p); HandPicture(); Directions(j); Keys();
+            Favour(j); Ache(j, p); Strained(j, p); Arrow(j, p); Hint(p); Touching(j, p); Speech(j); Marks(p); Opening(p); HandPicture(); Directions(j); Keys();
             if (Time.time < j.MessageUntil) { var r = new Rect(cx - 305, 118, 610, 50); Box(r, j.MessageBad ? new Color(.5f, .1f, .07f, .88f) : new Color(Ink.r, Ink.g, Ink.b, .84f)); Text(r, j.Message, 20, Color.white, TextAnchor.MiddleCenter); }
             if (GameInput.Touch) Touches(); else if (!p.Item && (p.First || p.Marks.Count > 0)) Box(new Rect(cx - 3, H / 2 - 3, 6, 6), new Color(1, 1, 1, .7f));
         }
@@ -119,9 +119,24 @@ namespace Hamal
         /// Bel ağrısı çubuğu ve dinlenme uyarısı
         void Ache(Job j, Player p)
         {
-            if (!p.Resting && (p.Back < 4 || !p.Item)) return; float y = GameInput.Touch ? 122 : 118; bool bad = p.Back >= BackRules.Ache; Color c = p.Back >= BackRules.Bad ? Red : bad ? Amber : Green;
+            if (!p.Resting && (p.Back < 4 && !p.Alarm.On || !p.Item)) return; float y = GameInput.Touch ? 122 : 118; bool bad = p.Back >= BackRules.Ache; Color c = p.Back >= BackRules.Bad ? Red : bad ? Amber : Green;
             var r = new Rect(20, y, 300, bad || p.Resting ? 88 : 54); Box(r, bad && !p.Resting && Time.unscaledTime % 1.2f < .6f ? new Color(.42f, .1f, .07f, .9f) : new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(38, y + 8, 160, 22), L.T("Bel ağrısı", "Back pain"), 17, Paper); Text(new Rect(140, y + 8, 162, 22), "%" + Mathf.RoundToInt(p.Back), 17, c, TextAnchor.UpperRight, true); Bar(new Rect(38, y + 32, 264, 13), p.Back / 100, c);
             string key = GameInput.Touch ? L.T("DİNLEN'e bas", "press REST") : L.T("G ile dinlen", "rest with G"); if (p.Resting) Text(new Rect(38, y + 54, 264, 26), L.T("Dinleniyorsun… Yürüyünce devam edersin", "Resting… Move to carry on"), 14, Green, TextAnchor.MiddleLeft); else if (bad) Text(new Rect(38, y + 54, 264, 26), L.T("Belin ağrıyor, ", "Your back hurts, ") + key, 18, Color.white, TextAnchor.MiddleLeft, true);
+        }
+
+        /// Bele fazla yük bindiği an: nedeni, çözümü ve belin üstünde yanıp sönen işaret. Yardım eden kişide yalnızca işaret çıkar.
+        void Strained(Job j, Player p)
+        {
+            if (j.Partner && j.Partner.Item && j.Partner.Alarm.On) Sore(j.Partner); if (!p.Alarm.On || !p.Item || p.Resting) return; if (!p.First) Sore(p);
+            var it = p.Item; var e = CarryMath.Extents(p.Hold, it.Def.Size); bool alone = it.Carriers < 2, lift = alone && !p.OnTop && p.Shoulder == Haul.No && (GripRules.Shoulder(it.Def) || BackCarry.Can(it.Def) && it.Def.Mass * 9.81f * 1.2f <= p.Strength * BackCarry.Boost);
+            float beat = .5f + .5f * Mathf.Sin(Time.unscaledTime * (p.Alarm.Severe ? 11 : 6)); var r = new Rect(20, GameInput.Touch ? 216 : 212, 420, 94); Box(r, p.Alarm.Severe ? new Color(.55f + .2f * beat, .08f, .06f, .95f) : new Color(.62f + .1f * beat, .3f, .02f, .94f));
+            Text(new Rect(r.x + 10, r.y, 40, 94), "!", 50, Color.white, TextAnchor.MiddleCenter, true); Text(new Rect(r.x + 58, r.y + 7, 354, 28), p.Alarm.Severe ? L.T("BELİN İNCİNİYOR!", "HURTING YOUR BACK!") : L.T("Belin zorlanıyor", "Your back is straining"), 22, Color.white, TextAnchor.MiddleLeft, true);
+            Text(new Rect(r.x + 58, r.y + 36, 354, 22), Strain.What(p.Alarm.Why), 16, Paper, TextAnchor.MiddleLeft); Text(new Rect(r.x + 58, r.y + 60, 354, 26), Strain.Fix(p.Alarm.Why, GameInput.Touch, e.x + .08f < e.z, lift, p.Mate && alone && !p.OnTop && p.Shoulder == Haul.No), 18, Color.white, TextAnchor.MiddleLeft, true);
+        }
+        void Sore(Person who)
+        {
+            var c = Camera.main; if (!c) return; var v = c.WorldToViewportPoint(who.Rig.Waist); if (v.z <= 0) return; bool bad = who.Alarm.Severe; float t = Time.unscaledTime * (bad ? 2.2f : 1.3f) % 1, x = v.x * W, y = (1 - v.y) * H, k = Mathf.Clamp(3 / v.z, .5f, 1.4f); var red = bad ? Red : Amber;
+            GUI.color = new Color(red.r, red.g, red.b, .6f * (1 - t)); float s = (30 + 60 * t) * k; GUI.DrawTexture(new Rect(x - s / 2, y - s / 2, s, s), disc); GUI.color = new Color(red.r, red.g, red.b, .85f); s = 24 * k; GUI.DrawTexture(new Rect(x - s / 2, y - s / 2, s, s), disc); GUI.color = Color.white; Text(new Rect(x - 20, y - 20, 40, 40), "!", Mathf.RoundToInt(20 * k), Color.white, TextAnchor.MiddleCenter, true);
         }
 
         /// Eşya bir yere değiyor: hangi taraf, ne yapmalı, ne kadar zarar. Değen yer ekranda işaretlenir.

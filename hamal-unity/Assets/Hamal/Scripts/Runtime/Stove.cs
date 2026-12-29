@@ -27,7 +27,7 @@ namespace Hamal
             for (int i = 0; i < puffs.Count; i++)
             {
                 var p = puffs[i]; Vector3 r = right * p.Size / 2, u = up * p.Size / 2; v.Add(p.At - r - u); v.Add(p.At - r + u); v.Add(p.At + r + u); v.Add(p.At + r - u); uv.Add(new Vector2(-1, -1)); uv.Add(new Vector2(-1, 1)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(1, -1));
-                var c = Color.Lerp(new Color(.95f, .96f, .97f), new Color(.68f, .69f, .71f), smoke[i]); c.a = p.Alpha; var k = new Vector2(i * 3.7f % 50, p.Spin % 6.2832f); for (int q = 0; q < 4; q++) { uv2.Add(k); col.Add(c); }
+                var c = Color.Lerp(new Color(.8f, .82f, .85f), new Color(.52f, .53f, .56f), smoke[i]); c.a = p.Alpha; var k = new Vector2(i * 3.7f % 50, p.Spin % 6.2832f); for (int q = 0; q < 4; q++) { uv2.Add(k); col.Add(c); }
             }
             mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetUVs(1, uv2); mesh.SetColors(col);
         }

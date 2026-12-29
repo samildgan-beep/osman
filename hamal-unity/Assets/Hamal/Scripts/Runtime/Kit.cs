@@ -112,6 +112,9 @@ namespace Hamal
         }
     }
 
+    /// Evde duran, taşınmayan eşyanın işareti: duvar gibi çarpar ama üstüne duvar çiziği çizilmez.
+    public sealed class Furniture : MonoBehaviour { }
+
     /// Hazır modeli sahneye koyar. Ağlar paylaşılır; ezilen eşya kendi kopyasını alır.
     public static class ArtKit
     {
@@ -130,8 +133,15 @@ namespace Hamal
         }
         /// Eşyanın görüntüsü: hazır model ya da kodla kurulan ağ.
         public static void Item(ItemDef d, Transform parent, float bevel) { if (d.Art) Build(d.Id, parent, null); else MeshKitUnity.Combine(ItemCatalog.Model(d), parent, true, bevel); }
+        /// Döşeli evin eşyası: yerinden oynamaz, süsler dışında çarpışır.
+        static void Furnish(DecorSpec s, Transform parent)
+        {
+            var size = ItemCatalog.HomeSize(s.Model); var d = ItemCatalog.Get(s.Model); var g = new GameObject("Ev " + s.Model) { layer = Layers.World }; g.transform.SetParent(parent, false); g.transform.SetPositionAndRotation(s.Pos + Vector3.up * size.y / 2, Quaternion.Euler(0, s.Yaw, 0)); if (d != null && d.Art) Build(d.Id, g.transform, null); else MeshKitUnity.Combine(ItemCatalog.Home(s.Model), g.transform, true, .008f);
+            if (!s.Solid) return; var c = g.AddComponent<BoxCollider>(); c.size = new Vector3(size.x * .97f, size.y, size.z * .97f); g.AddComponent<Furniture>();
+        }
         public static void Decor(DecorSpec s, Transform parent)
         {
+            if (s.Home) { Furnish(s, parent); return; }
             var g = new GameObject(s.Model) { layer = Layers.World }; g.transform.SetParent(parent, false); var size = Size(s.Model); g.transform.position = s.Pos + Vector3.up * size.y * s.Scale / 2; g.transform.rotation = Quaternion.Euler(0, s.Yaw, 0); g.transform.localScale = Vector3.one * s.Scale; Build(s.Model, g.transform, null); if (s.Solid) { var c = g.AddComponent<BoxCollider>(); c.size = new Vector3(size.x * .85f, size.y, size.z * .85f); }
         }
     }

@@ -9,10 +9,10 @@ namespace Hamal.Core
         static readonly Dictionary<string, Vector3> homeSize = new Dictionary<string, Vector3>
         {
             { "h_bed", new Vector3(1.5f,.56f,2.02f) }, { "h_dresser", new Vector3(1f,.8f,.44f) }, { "h_lamp", new Vector3(.36f,1.62f,.36f) }, { "h_toilet", new Vector3(.4f,.82f,.66f) }, { "h_tub", new Vector3(1.5f,.56f,.7f) }, { "h_basket", new Vector3(.4f,.56f,.32f) },
-            { "h_nightlamp", new Vector3(.24f,.4f,.24f) }, { "h_tea", new Vector3(.62f,.14f,.34f) }, { "h_meal", new Vector3(.66f,.2f,.66f) }, { "h_coats", new Vector3(1f,.95f,.13f) }, { "h_photos", new Vector3(1f,.66f,.03f) }, { "h_kettle", new Vector3(.3f,.3f,.7f) }, { "h_towels", new Vector3(.5f,.62f,.09f) },
+            { "h_closet", new Vector3(.8f,1.95f,.5f) }, { "h_pantry", new Vector3(.76f,1.86f,.38f) }, { "h_mat", new Vector3(.95f,.012f,.58f) }, { "h_wallshelf", new Vector3(.8f,.4f,.19f) }, { "h_nightlamp", new Vector3(.24f,.4f,.24f) }, { "h_tea", new Vector3(.62f,.14f,.34f) }, { "h_meal", new Vector3(.66f,.2f,.66f) }, { "h_coats", new Vector3(1f,.95f,.13f) }, { "h_photos", new Vector3(1f,.66f,.03f) }, { "h_kettle", new Vector3(.3f,.3f,.7f) }, { "h_towels", new Vector3(.5f,.62f,.09f) },
         };
         /// Duvarda ya da masa üstünde duran, çarpışmayan süs mü
-        public static bool Ornament(string id) { return id == "h_nightlamp" || id == "h_tea" || id == "h_meal" || id == "h_coats" || id == "h_photos" || id == "h_kettle" || id == "h_towels"; }
+        public static bool Ornament(string id) { return id == "h_nightlamp" || id == "h_tea" || id == "h_meal" || id == "h_coats" || id == "h_photos" || id == "h_kettle" || id == "h_towels" || id == "h_mat" || id == "h_wallshelf"; }
         public static Vector3 HomeSize(string id) { Vector3 s; if (homeSize.TryGetValue(id, out s)) return s; var d = Get(id); return d == null ? Vector3.zero : d.Size; }
 
         /// Döşeli evde duran parçanın ağı, ortasına göre. Hazır modeller dosyadan geldiği için burada yoktur.
@@ -37,6 +37,22 @@ namespace Hamal.Core
                     b.M(-X+.04f,.67f,0,.03f,.22f,.03f,Mat.Metal,Steel,Form.CylY); b.M(-X+.1f,.77f,0,.15f,.026f,.026f,Mat.Metal,Steel,Form.CylX,.005f); b.M(X-.25f,.6f,-Z+.035f,.05f,.13f,.05f,Mat.Enamel,C(.3f,.6f,.5f),Form.CylY,.01f); b.M(X-.33f,.59f,-Z+.035f,.05f,.11f,.05f,Mat.Enamel,C(.9f,.6f,.3f),Form.CylY,.01f); b.P(X-.7f,.2f,Z-.004f,X-.35f,.57f,Z+.014f,Mat.Fabric,C(.8f,.5f,.42f),Form.Box,.006f); break;
                 case "h_basket":
                     b.M(0,.25f,0,.4f,.5f,.32f,Mat.Wood,C(.72f,.56f,.36f),Form.Box,.04f); for (int i=0;i<6;i++) b.M(0,.05f+i*.08f,0,.404f,.012f,.324f,Mat.Wood,C(.55f,.4f,.24f),Form.Box,.04f); b.M(-.05f,.5f,0,.26f,.12f,.24f,Mat.Fabric,C(.35f,.5f,.68f),Form.Soft); b.M(.08f,.51f,.03f,.2f,.1f,.2f,Mat.Fabric,linen,Form.Soft); break;
+                case "h_closet":
+                    b.P(-X+.01f,.07f,-Z+.004f,X-.01f,H-.04f,Z-.02f,Mat.Wood,Oak*.9f); b.P(-X+.02f,0,-Z+.02f,X-.02f,.07f,Z-.04f,Mat.Wood,Oak*.6f); b.P(-X,H-.04f,-Z,X,H,Z,Mat.Wood,Oak,Form.Box,.01f); foreach (int e in new[]{0,1}) { float x0=-X+.014f+e*(X-.012f); b.Panel(x0,.08f,x0+X-.016f,1f,Z-.004f,Oak*1.05f,.05f); b.Panel(x0,1.01f,x0+X-.016f,H-.05f,Z-.004f,Oak*1.05f,.05f); b.Handle(e==0?-.035f:.035f,1f,Z+.012f,.18f,true,Brass); } break;
+                case "h_pantry":
+                {
+                    b.P(-X,.05f,-Z,X,.86f,Z-.02f,Mat.Wood,White*.98f); b.P(-X+.02f,0,-Z,X-.02f,.05f,Z-.04f,Mat.Wood,Walnut); b.P(-X-.008f,.86f,-Z,X+.008f,.885f,Z,Mat.Wood,Walnut*1.2f,Form.Box,.006f); foreach (int e in new[]{0,1}) { float x0=-X+.012f+e*(X-.01f); b.Panel(x0,.06f,x0+X-.016f,.85f,Z-.004f,White,.05f); b.Knob(e==0?-.05f:.05f,.62f,Z+.012f,.014f,Brass); }
+                    foreach (int e in new[]{-1,1}) b.P(e*(X-.022f),.885f,-Z,e*X,H,Z-.1f,Mat.Wood,White); b.P(-X,.885f,-Z,X,H,-Z+.012f,Mat.Wood,White*.92f); b.P(-X-.008f,H-.03f,-Z,X+.008f,H,Z-.09f,Mat.Wood,Walnut*1.2f,Form.Box,.006f); for (int i=1;i<3;i++) b.P(-X+.02f,.885f+i*.315f,-Z,X-.02f,.905f+i*.315f,Z-.11f,Mat.Wood,White);
+                    for (int i=0;i<3;i++) { float y=.905f+i*.315f-(i==0?.02f:0); if (i==1) for (int k=0;k<4;k++) { b.M(-.27f+k*.18f,y+.055f,-.03f,.08f,.11f,.08f,Mat.Glass,C(.95f,.96f,.96f),Form.CylY,.008f); b.M(-.27f+k*.18f,y+.045f,-.03f,.07f,.08f,.07f,Mat.Enamel,k==0?C(.75f,.4f,.15f):k==1?C(.93f,.88f,.72f):k==2?C(.35f,.2f,.12f):C(.55f,.6f,.25f),Form.CylY,.006f); b.M(-.27f+k*.18f,y+.12f,-.03f,.075f,.02f,.075f,Mat.Metal,Brass,Form.CylY,.004f); }
+                        else if (i==0) { for (int k=0;k<6;k++) b.M(-.2f,y+.01f+k*.013f,-.03f,.2f,.01f,.2f,Mat.Enamel,k%2==0?china:C(.35f,.5f,.62f),Form.CylY,.004f); for (int k=0;k<3;k++) { b.M(.06f+k*.12f,y+.04f,-.02f,.08f,.08f,.08f,Mat.Enamel,k==1?C(.8f,.42f,.3f):china,Form.Cone,.006f); } } else { b.M(-.18f,y+.08f,-.03f,.16f,.16f,.16f,Mat.Enamel,C(.3f,.5f,.55f),Form.Ball); b.M(.16f,y+.09f,-.03f,.22f,.18f,.16f,Mat.Wood,C(.72f,.56f,.36f),Form.Box,.03f); } } break;
+                }
+                case "h_mat":
+                    b.P(-X,0,-Z,X,.008f,Z,Mat.Fabric,C(.55f,.62f,.6f),Form.Box,-1); b.P(-X+.05f,.001f,-Z+.05f,X-.05f,.0095f,Z-.05f,Mat.Fabric,linen,Form.Box,-1); b.P(-X+.08f,.001f,-Z+.08f,X-.08f,.011f,Z-.08f,Mat.Fabric,C(.55f,.62f,.6f),Form.Box,-1); break;
+                case "h_wallshelf":
+                {
+                    b.P(-X,.06f,-Z,X,.085f,Z,Mat.Wood,Walnut*1.15f,Form.Box,.005f); foreach (int e in new[]{-1,1}) b.P(e*.28f-.01f,0,-Z,e*.28f+.01f,.06f,Z-.05f,Mat.Metal,Dark*1.5f,Form.Box,.004f); Color[] k = { C(.62f,.16f,.14f), C(.16f,.3f,.45f), C(.8f,.68f,.42f), C(.18f,.36f,.26f), C(.85f,.82f,.75f) }; float x=-X+.05f; for (int i=0;i<9;i++) { float w=.02f+(i*7%5)*.006f, h=.17f+(i*3%4)*.02f; b.P(x,.085f,-Z+.02f,x+w-.001f,.085f+h,Z-.03f,Mat.Cardboard,k[i%5],Form.Box,.002f); x += w; }
+                    b.M(.24f,.135f,0,.12f,.1f,.12f,Mat.Concrete,C(.8f,.45f,.3f),Form.Cone,.006f); for (int i=0;i<9;i++) { b.M(.24f+Mathf.Sin(i*2.4f)*.05f,.23f+(i%3)*.03f,Mathf.Cos(i*2.4f)*.035f,.05f,.13f,.02f,Mat.Leaf,C(.25f,.5f,.2f),Form.Ball); b.Tilt(0,i*40,Mathf.Sin(i*2.4f)*-35); } break;
+                }
                 case "h_nightlamp":
                     b.M(0,.09f,0,.13f,.18f,.13f,Mat.Enamel,C(.3f,.5f,.55f),Form.Ball); b.M(0,.2f,0,.02f,.08f,.02f,Mat.Metal,Brass,Form.CylY); b.M(0,.31f,0,.24f,.17f,.24f,Mat.Fabric,C(.93f,.87f,.74f),Form.Cone,.006f); b.M(0,.228f,0,.17f,.01f,.17f,Mat.Glow,C(1,.82f,.55f)*.8f,Form.CylY,.002f); break;
                 case "h_tea":

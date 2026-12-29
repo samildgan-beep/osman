@@ -40,7 +40,7 @@ namespace Hamal
                 ghostMat = Mats.Ghost(new Color(.25f, 1, .55f)); foreach (var p in Plan.Spots) Goal(p);
                 Errands = Errand.For(C, Plan); foreach (var e in Errands) { var b = ItemBody.Create(this, e.Item, e.From.Pos, e.From.Yaw); b.Extra = true; Items.Add(b); favours.Add(b); }
             }
-            foreach (var p in Plan.Props) Decor(p); foreach (var q in Plan.Decor) ArtKit.Decor(q, transform); if (C.Has(Mod.Cat)) Cat.Create(this);
+            foreach (var p in Plan.Props) Decor(p); foreach (var q in Plan.Decor) ArtKit.Decor(q, transform); if (Plan.Dish != Dish.None) Stove.Create(this); if (C.Has(Mod.Cat)) Cat.Create(this);
             if (Showcase) { Extra.Create(transform, "usta", new Vector3(Plan.SW / 2 + 1.9f, 0, -2.2f), 195, null); Extra.Create(transform, "cirak", new Vector3(Plan.SW / 2 + 3.1f, 0, -1.7f), 215, "box"); Extra.Create(transform, C.Lady.Id, new Vector3(Plan.SW / 2 + .2f, 0, -1.3f), 185, null); return; }
             Player = Player.Create(this); if (Save.HasPartner) Partner = Partner.Create(this, Player); Lady = Host.Create(this); if (Save.Tip(0)) Game.I.Card(0); if (Save.Tip(1)) Game.I.Card(1);
             Say(C.Has(Mod.MoveOut) ? L.T("Dairedeki eşyaları kamyonete taşı.", "Move everything from the flat into the truck.") : L.T("Eşyaları kamyonetten al, " + (C.Floor == 0 ? "zemin kattaki" : C.Floor + ". kattaki") + " yeşil yerlerine koy.", "Take the items from the truck to the green spots on floor " + C.Floor + "."), false); MessageUntil = Time.time + 9;
@@ -74,6 +74,9 @@ namespace Hamal
             var g = new GameObject(p.Kind) { layer = Layers.Prop }; g.transform.SetParent(transform, false); g.transform.position = p.Pos; if (k.Count > 0) MeshKitUnity.Combine(k, g.transform, true, .02f); else { string id = p.Kind == "vase" ? "vase" : "d_pot"; var a = new GameObject(id).transform; a.SetParent(g.transform, false); float size = h / ArtKit.Size(id).y; a.localScale = Vector3.one * size; a.localPosition = new Vector3(0, h / 2, 0); ArtKit.Build(id, a, null); } var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0, h / 2, 0); c.size = new Vector3(p.Kind == "shoes" ? .42f : .26f, h, .28f); var b = g.AddComponent<Rigidbody>(); b.mass = 3; b.interpolation = RigidbodyInterpolation.Interpolate;
             var r = g.AddComponent<Prop>(); r.OnHit = s => { if (s < .7f || p.Kind == "shoes") return; Fx.Glass(g.transform.position + Vector3.up * .2f); Sfx.Play("glass", g.transform.position, .8f, 1.2f); Bumps += 2; if (Lady) Lady.Smashed(); Say(p.Kind == "vase" ? L.T("Vazo kırıldı!", "You broke a vase!") : L.T("Saksı kırıldı!", "You broke a flowerpot!"), true); g.SetActive(false); };
         }
+
+        /// Altından eşya çekilince üstünde uyuyan eşya havada kalmasın: yakındakiler uyandırılır.
+        public void Wake(ItemBody it) { var b = it.Col.bounds; b.Expand(.1f); foreach (var o in Items) if (o != it && !o.Body.isKinematic && o.Col.enabled && o.Col.bounds.Intersects(b)) o.Body.WakeUp(); }
 
         public void Say(string m, bool bad) { Message = m; MessageBad = bad; MessageUntil = Time.time + 3.5f; }
         public void Tip(int i) { if (!Showcase && Save.Tip(i)) Game.I.Card(i); }
@@ -116,7 +119,7 @@ namespace Hamal
             // Yeşil yere yakın bırakmak yeter: yönü, yatıklığı önemli değildir; en yakın boş yere kendisi yerleşir
             Spot best = null; float near = 1e9f; foreach (var s in Goals) if (Fits(it, s)) { float d = (it.transform.position - s.Pos).sqrMagnitude; if (d < near) { near = d; best = s; } }
             if (best == null) return; foreach (var c in Physics.OverlapBox(best.Pos, it.Def.Size * .44f, Quaternion.Euler(0, best.Yaw, 0), 1 << Layers.Item)) if (c != it.Col) { if (Time.time > warn) { warn = Time.time + 6; Say(L.T("Yeşil yerde başka bir eşya duruyor, önce onu çek.", "Another item is on the green spot. Move it first."), true); } return; }
-            float off = Lady ? Lady.Shift(it, best) : 0; it.Goal = best; it.Delivered = true; it.Body.isKinematic = true; Player.Pass(it); if (Partner) Partner.Pass(it); Celebrate(it, off); StartCoroutine(Settle(it, best, off == 0 ? best.Pos : best.Pos + Lady.Across(best) * off));
+            float off = Lady ? Lady.Shift(it, best) : 0; Wake(it); it.Goal = best; it.Delivered = true; it.Body.isKinematic = true; Player.Pass(it); if (Partner) Partner.Pass(it); Celebrate(it, off); StartCoroutine(Settle(it, best, off == 0 ? best.Pos : best.Pos + Lady.Across(best) * off));
         }
         /// Eşya bu yeşil yere bırakılabilir mi? Arada duvar varsa sayılmaz.
         bool Fits(ItemBody it, Spot s)

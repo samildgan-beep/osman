@@ -6,10 +6,11 @@ namespace Hamal.Core
     public static class BackRules
     {
         public const float Ache = 45, Bad = 75;
-        public static float Rate(float load, float stamina01, bool carrying, bool resting, bool moving)
+        /// strain: Strain.Level (1 güvenli sınır). Beli ağırlık değil, ağırlığın bele nasıl bindiği ağrıtır.
+        public static float Rate(float strain, float load, float stamina01, bool carrying, bool resting, bool moving)
         {
             if (resting) return -13; if (!carrying) return -9; /* eli boşken bel ağrımaz, eski ağrı çabuk geçer */ float r = -1.2f;
-            if (load > .7f) r += (load - .7f) * 7 * (moving ? 1.3f : 1); if (stamina01 < .3f && load > .3f) r += (.3f - stamina01) / .3f * 7 * (moving ? 1 : .6f); return r;
+            if (strain > 1) r += 1.4f + (Mathf.Min(strain, 2.5f) - 1) * 6; if (stamina01 < .3f && load > .3f) r += (.3f - stamina01) / .3f * 7 * (moving ? 1 : .6f); return r;
         }
         /// Eşyayı eğilmeden yere salmanın bele bindirdiği yük.
         public static float Drop(float mass) { return 9 + Mathf.Min(mass, 80) * .28f; }

@@ -284,7 +284,7 @@ namespace Hamal.Core
             {
                 if ((replan -= dt) <= 0) { replan = .4f; if (!Nav.Clear(Pos, path[0])) { bool h = hurry; Walk(goTo); hurry = h; if (path == null || path.Count == 0) { Vel = Vector3.zero; path = null; return; } } } // eşya kondu ya da kenara itildi: yolu yeniler
                 var to = Flat(path[0] - Pos); float left = to.magnitude; for (int i = 1; i < path.Count; i++) left += (path[i] - path[i - 1]).magnitude; var dir = to.sqrMagnitude > 1e-6f ? to.normalized : Vector3.forward;
-                bool block = Ahead_(Player, dir, face != null && Flat(goTo - Player).magnitude < 1 ? .5f : .85f) || Mate.HasValue && Ahead_(Mate.Value, dir, .8f); float turn = Mathf.Abs(Mathf.DeltaAngle(Yaw, Bearing(dir)));
+                bool block = squeeze > 0 ? false : Ahead_(Player, dir, face != null && Flat(goTo - Player).magnitude < 1 ? .5f : .85f) || Mate.HasValue && Ahead_(Mate.Value, dir, .8f); float turn = Mathf.Abs(Mathf.DeltaAngle(Yaw, Bearing(dir)));
                 float want_ = block || hold > 0 ? 0 : Mathf.Min(top, Mathf.Sqrt(2 * 1.5f * left) + .12f) * Mathf.Clamp01(1.25f - turn / 80); speed = Mathf.MoveTowards(speed, want_, dt * (want_ < speed ? 3.2f : 1.9f)); float step = speed * dt;
                 while (step > 0 && path.Count > 0) { var d = Flat(path[0] - Pos); float m = d.magnitude; if (m <= step + .004f) { Pos = new Vector3(path[0].x, Pos.y, path[0].z); step -= m; path.RemoveAt(0); } else { Pos += d / m * step; step = 0; } }
                 if (path.Count == 0) { path = null; }
@@ -292,10 +292,13 @@ namespace Hamal.Core
             }
             else { speed = Mathf.MoveTowards(speed, 0, dt * 4); }
             // Dibine giren hamala yer açar
-            if (!Hugging && !glue.HasValue) { var d = Flat(Pos - Player); float m = d.magnitude; if (m < .55f && Mathf.Abs(Pos.y - Player.y) < 1) { var q = Pos + (m > .01f ? d / m : Vector3.forward) * Mathf.Min((.55f - m) * 4, 1.4f) * dt; if (Nav.Free(q)) Pos = q; } }
+            if (!Hugging && !glue.HasValue) { var d = Flat(Pos - Player); float m = d.magnitude; if (m < .55f && Mathf.Abs(Pos.y - Player.y) < 1) { var q = Pos + (m > .01f ? d / m : Vector3.forward) * Mathf.Min((.55f - m) * 4, 1.4f) * dt; if (Nav.Free(q)) Pos = q;
+                else if (squeeze <= 0) foreach (float a in new[] { 50f, -50, 90, -90 }) { var e = Pos + Quaternion.Euler(0, a, 0) * (q - Pos); if (Nav.Free(e)) { Pos = e; break; } } } }
+            // Eşyalı dar odada karşı karşıya kalınırsa yan dönüp hamalın yanından geçer
+            squeeze -= dt; pinned = !Hugging && !glue.HasValue && Home && Gap < .7f && playerVel.magnitude < .3f && Carry != null ? pinned + dt : Mathf.Max(0, pinned - dt * 2); if (pinned > .9f && squeeze <= 0) { pinned = 0; int a = Nav.Area(Player); goTo = Stand(a < 0 ? Nav.Area(Pos) : a, Ground(Player), 1.9f, true); path = Nav.Find(Pos, goTo); if (path != null) { squeeze = 2.5f; hurry = true; } }
             Pos.y = p.FloorY; Vel = dt > 0 ? (Pos - was) / dt : Vector3.zero;
         }
-        int retries;
+        int retries; float pinned, squeeze;
         static float Bearing(Vector3 d) { return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
 
         // --- Beden ve bakış yönü: baş her bakışta başka hız ve açıyla döner, gövde ancak gerekince.

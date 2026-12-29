@@ -25,9 +25,9 @@ Shader "Hamal/Steam"
             fixed4 frag (v2f i) : SV_Target
             {
                 float s = sin(i.k.y), c = cos(i.k.y); float2 q = float2(i.uv.x * c - i.uv.y * s, i.uv.x * s + i.uv.y * c); float n = noise(q * 2.2 + i.k.x) * .65 + noise(q * 4.7 - i.k.x) * .35;
-                float r = saturate(1 - length(i.uv)); float a = r * r * (3 - 2 * r) * saturate(n * 1.9 - .25) * i.c.a;
+                float r = saturate(1 - dot(i.uv, i.uv)); float a = r * r * saturate(n * 1.9 - .25) * i.c.a;
                 a *= saturate((_Ceil - i.w.y) * 5) * saturate((distance(_WorldSpaceCameraPos, i.w) - .15) * 2.5);
-                fixed4 o = fixed4(i.c.rgb * _Lit, a); UNITY_APPLY_FOG(i.fogCoord, o); return o;
+                fixed4 o = fixed4(i.c.rgb * _Lit * lerp(.62, 1.04, n), a); UNITY_APPLY_FOG(i.fogCoord, o); return o;
             }
             ENDCG
         }
