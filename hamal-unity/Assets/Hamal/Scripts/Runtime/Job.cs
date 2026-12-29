@@ -10,7 +10,8 @@ namespace Hamal
         public Contract C; public BuildingPlan Plan; public Save Save; public Player Player; public Partner Partner; public readonly List<ItemBody> Items = new List<ItemBody>();
         public float Seconds, StairLight = 40; /* sert çarpma sayısı: para kesilmez, ev sahibi iş sonunda pazarlıkta kullanır */ public int Bumps; public bool Showcase; public string Message = ""; public float MessageUntil; public bool MessageBad; public System.Action Finished; public Host Lady; public string Guidance = ""; public float GuideUntil; public Vector2 GuideArrow; public string Speech = "", Speaker = ""; public float SpeechUntil;
         /// Son temas: hangi taraf, nerede, ne kadar zarar
-        public Side TouchSide; public Vector3 TouchAt; public float TouchUntil, TouchLoss; public bool TouchWall; public Walkway Ways;
+        public Side TouchSide; public Vector3 TouchAt; public float TouchUntil, TouchLoss; public bool TouchWall; public Walkway Ways; /// Elle açılanlar: 0 apartman kapısı, sonrakiler pencereler
+        public readonly List<Openable> Openables = new List<Openable>(); public readonly List<OpenSpot> OpenSpots = new List<OpenSpot>(); public Openable Gate { get { return Openables[0]; } }
         readonly List<Light> lamps = new List<Light>(); readonly Dictionary<Spot, GameObject> ghosts = new Dictionary<Spot, GameObject>(); Light sun; Material ghostMat, sky; ReflectionProbe probe; ParticleSystem rain; float tick, done;
         public int Delivered { get { return Items.FindAll(i => i.Delivered && !i.Extra).Count; } } public int Count { get { return Items.FindAll(i => !i.Extra).Count; } }
         /// Yeşil yerler: işin eşyaları ve açılan ek görevler
@@ -32,7 +33,7 @@ namespace Hamal
                 if (b.Kind == Solid.PlayerOnly || b.Pitch != 0) { host = new GameObject("Eğik") { layer = b.Kind == Solid.PlayerOnly ? Layers.Ramp : Layers.World }; host.transform.SetParent(world.transform, false); host.transform.SetPositionAndRotation(b.C, Quaternion.Euler(b.Pitch, 0, 0)); host.AddComponent<BoxCollider>().size = b.S; }
                 else { var k = host.AddComponent<BoxCollider>(); k.center = b.C; k.size = b.S; }
             }
-            Lighting(); foreach (var d in Plan.Doors) AutoDoor.Create(this, d);
+            Lighting(); Openable.Build(this, world);
             var from = C.Has(Mod.MoveOut) ? Plan.Spots : Plan.TruckSpots; foreach (var p in from) Items.Add(ItemBody.Create(this, ItemCatalog.Get(p.Item), p.Pos, p.Yaw));
             if (!C.Has(Mod.MoveOut) && !Showcase)
             {
@@ -143,25 +144,6 @@ namespace Hamal
 
         public JobResult Result() { var q = new List<float>(); foreach (var i in Items) if (i.Delivered && !i.Extra) q.Add(i.Condition); return Company.Settle(C, q, Seconds, ErrandPay); }
         void OnDestroy() { if (sky) Destroy(sky); if (ghostMat) Destroy(ghostMat); }
-    }
-
-    /// Yaklaşınca açılan, eşya aradayken kapanmayan kapı kanadı.
-    public sealed class AutoDoor : MonoBehaviour
-    {
-        DoorSpec d; Job job; float open; Rigidbody body;
-        public static void Create(Job j, DoorSpec d)
-        {
-            var g = new GameObject("Kapı") { layer = Layers.World }; g.transform.SetParent(j.transform, false); g.transform.SetPositionAndRotation(d.Hinge, Quaternion.Euler(0, d.Yaw, 0)); float w = d.Width, h = d.Height; var c = new Color(.18f, .3f, .27f); var k = new List<Box>();
-            k.Add(new Box(new Vector3(w / 2, .2f, 0), new Vector3(w, .38f, .045f), Mat.Metal, c, Solid.Visual)); k.Add(new Box(new Vector3(w / 2, h - .06f, 0), new Vector3(w, .1f, .045f), Mat.Metal, c, Solid.Visual)); foreach (float x in new[] { .035f, w - .035f }) k.Add(new Box(new Vector3(x, h / 2, 0), new Vector3(.07f, h - .02f, .05f), Mat.Metal, c, Solid.Visual));
-            k.Add(new Box(new Vector3(w / 2, h / 2 + .13f, 0), new Vector3(w - .12f, h - .5f, .012f), Mat.Glass, new Color(.75f, .9f, .88f), Solid.Visual)); for (int i = 1; i < 4; i++) k.Add(new Box(new Vector3(w * i / 4, h / 2 + .13f, .015f), new Vector3(.015f, h - .5f, .015f), Mat.Metal, c, Solid.Visual)); k.Add(new Box(new Vector3(w - .1f, 1.05f, -.05f), new Vector3(.03f, .3f, .05f), Mat.Metal, new Color(.8f, .7f, .4f), Solid.Visual)); MeshKitUnity.Combine(k, g.transform, true, .006f);
-            var b = g.AddComponent<BoxCollider>(); b.center = new Vector3(w / 2, h / 2, 0); b.size = new Vector3(w, h - .03f, .05f); var a = g.AddComponent<AutoDoor>(); a.d = d; a.job = j; a.body = g.AddComponent<Rigidbody>(); a.body.isKinematic = true;
-        }
-        void FixedUpdate()
-        {
-            float near = 99; if (job.Player) near = Flat(job.Player.FeetNow); if (job.Partner) near = Mathf.Min(near, Flat(job.Partner.FeetNow));
-            bool want = near < 2.6f || open > 0 && (near < 4 || Physics.CheckBox(d.Hinge + new Vector3(0, 1.1f, -.4f), new Vector3(1, 1, .9f), Quaternion.identity, 1 << Layers.Item)); open = Mathf.MoveTowards(open, want ? 1 : 0, Time.fixedDeltaTime * 1.6f); body.MoveRotation(Quaternion.Euler(0, d.Yaw + d.OpenYaw * Mathf.SmoothStep(0, 1, open), 0));
-        }
-        float Flat(Vector3 p) { p -= d.Hinge; return Mathf.Abs(p.y) > 1.5f ? 99 : new Vector2(p.x, p.z).magnitude; }
     }
 
     /// Sahanlıkta dolaşan kedi: yaklaşınca kenara çekilir, çarpılırsa miyavlar.

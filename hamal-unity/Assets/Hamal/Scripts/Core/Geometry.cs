@@ -40,8 +40,8 @@ namespace Hamal.Core
     public struct Opening
     {
         public float At, Width, Y0, Y1;
-        public bool Glass;
-        public Opening(float at, float width, float y0, float y1, bool glass = false) { At = at; Width = width; Y0 = y0; Y1 = y1; Glass = glass; }
+        public bool Glass, Sash; /// Sash: yalnızca kasa çizilir, kanatlar ayrıdır (açılan pencere)
+        public Opening(float at, float width, float y0, float y1, bool glass = false) { At = at; Width = width; Y0 = y0; Y1 = y1; Glass = glass; Sash = false; }
     }
 
     public static class Walls
@@ -71,6 +71,12 @@ namespace Hamal.Core
                         Add(o, alongX, l, l + w, tm - .04f, tm + .04f, y0 + h.Y0 + w, y0 + h.Y1 - w, Mat.Enamel, f, Solid.Visual);
                         Add(o, alongX, r - w, r, tm - .04f, tm + .04f, y0 + h.Y0 + w, y0 + h.Y1 - w, Mat.Enamel, f, Solid.Visual);
                         Add(o, alongX, (l + r - w) / 2, (l + r + w) / 2, tm - .035f, tm + .035f, y0 + h.Y0 + w, y0 + h.Y1 - w, Mat.Enamel, f, Solid.Visual);
+                    }
+                    if (h.Sash)
+                    {
+                        float tm = (t0 + t1) / 2, w = WindowSpec.Ring; var f = Color.white;
+                        Add(o, alongX, l, r, tm - .04f, tm + .04f, y0 + h.Y0, y0 + h.Y0 + w, Mat.Enamel, f, Solid.Visual); Add(o, alongX, l, r, tm - .04f, tm + .04f, y0 + h.Y1 - w, y0 + h.Y1, Mat.Enamel, f, Solid.Visual);
+                        Add(o, alongX, l, l + w, tm - .04f, tm + .04f, y0 + h.Y0 + w, y0 + h.Y1 - w, Mat.Enamel, f, Solid.Visual); Add(o, alongX, r - w, r, tm - .04f, tm + .04f, y0 + h.Y0 + w, y0 + h.Y1 - w, Mat.Enamel, f, Solid.Visual);
                     }
                     cur = r;
                 }

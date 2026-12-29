@@ -111,7 +111,7 @@ namespace Hamal
             // Dayanıklılık ve yük
             float cx = W / 2; Text(new Rect(cx - 170, H - 78, 340, 22), p.Item ? L.T("Yük %", "Load ") + Mathf.RoundToInt(p.Load * 100) + L.T("", "%") : (j.Partner ? p.Name + " · " : "") + L.T("Dayanıklılık", "Stamina"), 16, p.Load > .85f ? Red : Paper, TextAnchor.MiddleCenter); Bar(new Rect(cx - 170, H - 52, 340, 22), p.Stamina / p.StaminaMax, p.Stamina < p.StaminaMax * .25f ? (Time.unscaledTime % .5f < .25f ? Red : Amber) : Green); if (j.Partner && j.Partner.Item) { Text(new Rect(cx - 170, H - 122, 340, 20), j.Partner.Name, 14, Dim, TextAnchor.MiddleCenter); Bar(new Rect(cx - 110, H - 102, 220, 13), j.Partner.Stamina / j.Partner.StaminaMax, Amber); }
             var it = p.Item ? p.Item : p.Focus; if (it) { var r = new Rect(W - 320, 18, 300, 92); if (GameInput.Touch) r.x = W / 2 - 150; Box(r, new Color(Ink.r, Ink.g, Ink.b, .8f)); Text(new Rect(r.x + 18, r.y + 10, 200, 30), it.Def.Name, 22, Color.white, TextAnchor.UpperLeft, true); Text(new Rect(r.x + 18, r.y + 13, 264, 26), it.Def.Mass + " kg", 18, it.Def.Team ? Amber : Dim, TextAnchor.UpperRight); Bar(new Rect(r.x + 18, r.y + 46, 264, 14), it.Condition, it.Condition > .8f ? Green : it.Condition > .4f ? Amber : Red); Text(new Rect(r.x + 18, r.y + 64, 270, 22), (it.Def.KeepUpright ? L.T("Dik taşı  ", "Keep upright  ") : "") + (it.Def.Fragile > .7f ? L.T("Kırılgan", "Fragile") : ""), 15, Amber); }
-            Favour(j); Ache(j, p); Arrow(j, p); Hint(p); Touching(j, p); Speech(j); Marks(p); HandPicture(); Directions(j); Keys();
+            Favour(j); Ache(j, p); Arrow(j, p); Hint(p); Touching(j, p); Speech(j); Marks(p); Opening(p); HandPicture(); Directions(j); Keys();
             if (Time.time < j.MessageUntil) { var r = new Rect(cx - 305, 118, 610, 50); Box(r, j.MessageBad ? new Color(.5f, .1f, .07f, .88f) : new Color(Ink.r, Ink.g, Ink.b, .84f)); Text(r, j.Message, 20, Color.white, TextAnchor.MiddleCenter); }
             if (GameInput.Touch) Touches(); else if (!p.Item && (p.First || p.Marks.Count > 0)) Box(new Rect(cx - 3, H / 2 - 3, 6, 6), new Color(1, 1, 1, .7f));
         }
@@ -146,6 +146,13 @@ namespace Hamal
             }
         }
 
+        /// Bakılan kapı ya da pencere: hangisinin açılacağı üstünde yazar.
+        void Opening(Player p)
+        {
+            var o = p.FocusOpen; var c = Camera.main; if (!o || !c || p.Reach) return; var v = c.WorldToViewportPoint(o.Spot.C); if (v.z <= 0) return; float x = Mathf.Clamp(v.x * W, 130, W - 130), y = Mathf.Clamp((1 - v.y) * H, 190, H - 220);
+            var r = new Rect(x - 100, y - 17, 200, 34); Box(r, new Color(Ink.r, Ink.g, Ink.b, .85f)); Text(r, o.Name + " · " + (GameInput.Touch ? L.T("AL: ", "GRAB: ") : "<b>E</b> ") + o.Verb, 18, Amber, TextAnchor.MiddleCenter, true);
+        }
+
         /// Öbür elin tutacağı yer, adamın yanından (soldan kayarak açılır).
         void HandPicture()
         {
@@ -167,11 +174,11 @@ namespace Hamal
         static readonly bool AllKeys = true;
         static readonly string[,] keys =
         {
-            { "WASD", "Yürü", "Walk" }, { "Fare", "Bak", "Look" }, { "Shift", "Koş / yükle yavaş yürü", "Run / walk slowly with a load" }, { "E / sol tık", "Tut (iki kez), yere bırak", "Grab (twice), put down" }, { "S", "İlk eli koyunca: vazgeç", "After the first hand: let go" }, { "B", "Omzuna ya da sırtına al", "On your shoulder or back" },
+            { "WASD", "Yürü", "Walk" }, { "Fare", "Bak", "Look" }, { "Shift", "Koş / yükle yavaş yürü", "Run / walk slowly with a load" }, { "E / sol tık", "Tut (iki kez), yere bırak", "Grab (twice), put down" }, { "E", "Baktığın kapıyı, pencereyi aç / kapat", "Open / close the door or window" }, { "S", "İlk eli koyunca: vazgeç", "After the first hand: let go" }, { "B", "Omzuna ya da sırtına al", "On your shoulder or back" },
             { "Boşluk / Ctrl", "Eşyayı kaldır / indir", "Raise / lower the item" }, { "Tekerlek", "Eşyayı kaldır / indir", "Raise / lower the item" }, { "Q / R", "Eşyayı sola / sağa çevir", "Turn the item left / right" }, { "Z / X", "Eşyayı yatır", "Tilt the item" }, { "C", "Eşyayı yana devir", "Roll the item" }, { "T", "Eşyayı düzelt", "Straighten the item" }, { "Sağ tık + fare", "Eşyayı serbest çevir", "Turn the item freely" },
             { "G", "Dinlen", "Rest" }, { "F", "Öbür adamı çağır / bıraktır", "Call / dismiss the other man" }, { "Tab", "Usta - çırak geçişi", "Switch boss / partner" }, { "V", "Birinci / üçüncü şahıs", "First / third person" }, { "Sol Alt + fare", "Başını uzat (birinci şahıs)", "Peek (first person)" }, { "K", "Serbest kamera", "Free camera" }, { "H", "Serbest kamerada yazıları gizle", "Hide text in free camera" }, { "N", "Ek görevi istemiyorum", "Refuse the extra task" }, { "Esc", "Duraklat", "Pause" },
         };
-        static readonly string[] keysEn = { "WASD", "Mouse", "Shift", "E / left click", "S", "B", "Space / Ctrl", "Wheel", "Q / R", "Z / X", "C", "T", "Right click + mouse", "G", "F", "Tab", "V", "Left Alt + mouse", "K", "H", "N", "Esc" };
+        static readonly string[] keysEn = { "WASD", "Mouse", "Shift", "E / left click", "E", "S", "B", "Space / Ctrl", "Wheel", "Q / R", "Z / X", "C", "T", "Right click + mouse", "G", "F", "Tab", "V", "Left Alt + mouse", "K", "H", "N", "Esc" };
         void Keys()
         {
             if (!AllKeys || GameInput.Touch) return; int n = keys.GetLength(0); const float row = 14, w = 292; var r = new Rect(W - w - 8, H - n * row - 16, w, n * row + 8); Box(r, new Color(Ink.r, Ink.g, Ink.b, .5f));

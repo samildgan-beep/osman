@@ -115,7 +115,7 @@ namespace Hamal
     public sealed class Player : Person
     {
         public Grip Mode; public float Back; float modeAt, ache; int steady; bool hollow;
-        public Quaternion Hold = Quaternion.identity, HoldGoal = Quaternion.identity; public float LiftY, LookYaw, LookPitch = 8; public Vector3 TargetPos; public Quaternion TargetRot; public bool First; public ItemBody Focus; public int FocusSwitch = -1;
+        public Quaternion Hold = Quaternion.identity, HoldGoal = Quaternion.identity; public float LiftY, LookYaw, LookPitch = 8; public Vector3 TargetPos; public Quaternion TargetRot; public bool First; public ItemBody Focus; public int FocusSwitch = -1; public Openable FocusOpen; float shutSaid;
         public float Wrist = 85; Vector3 lastTarget; float shortTime; Light headlamp; public Partner Mate;
 
         public static Player Create(Job job)
@@ -135,7 +135,7 @@ namespace Hamal
             if (GameInput.Swap) Swap(); Peeks(Time.deltaTime); if (GameInput.Peeking && First) GameInput.Look = Vector2.zero;
             LookYaw += GameInput.Look.x; LookPitch = Mathf.Clamp(LookPitch - GameInput.Look.y, -70, 75);
             if (GameInput.Camera) { First = !First; Rig.FirstPerson(First); }
-            FindFocus(); Mark();
+            FindFocus(); Mark(); Barred();
             if (Shoulder != Haul.No)
             {
                 if ((GameInput.Grab || GameInput.Shoulder) && Shoulder == Haul.On) Lay(); if (GameInput.Rest) Job.Say(L.T("Dinlenmek için önce E ile yere bırak.", "Put it down with E before resting."), false); if (GameInput.Partner && Mate) Mate.Voice("Tek kişilik iş bu usta, sırtında rahat.", "That one rides on your back, boss.");
@@ -151,7 +151,7 @@ namespace Hamal
             }
             if (Reach && (GameInput.Rest || GameInput.Partner)) Leave();
             if (GameInput.Rest) { if (Resting) Rise(); else Sit(); } else if (Resting && Time.time - modeAt > .5f && (GameInput.Move.magnitude > .4f || GameInput.Grab && !Item)) { Rise(); GameInput.Grab = false; }
-            if (GameInput.Grab) { if (Item) { Resting = false; if (Mode != Grip.Lower) Set(Grip.Lower); else if (Time.time - modeAt > .45f) Drop(); } else if (Reach) { second = Aim >= 0 ? Marks[Aim].I : seconds[0]; both = true; } else if (Focus) StartReach(Focus); else if (FocusSwitch >= 0) Job.PressSwitch(); }
+            if (GameInput.Grab) { if (Item) { Resting = false; if (Mode != Grip.Lower) Set(Grip.Lower); else if (Time.time - modeAt > .45f) Drop(); } else if (Reach) { second = Aim >= 0 ? Marks[Aim].I : seconds[0]; both = true; } else if (FocusOpen) FocusOpen.Toggle(); else if (Focus) StartReach(Focus); else if (FocusSwitch >= 0) Job.PressSwitch(); }
             if (GameInput.Partner) { if (Mate && Item && (up || sho > 0)) Mate.Voice("Omzunda tek başına taşırsın usta.", "You can manage that on your shoulder, boss."); else if (Mate) Mate.Command(Item ? Item : Focus); else Job.Say(L.T("Henüz çırağın yok. Ofisten işe alabilirsin.", "No partner yet. Hire one at the office."), false); }
             if (Item && !up && sho <= 0)
             {
@@ -176,7 +176,7 @@ namespace Hamal
 
         void FindFocus()
         {
-            Focus = null; FocusSwitch = -1; if (Item) return; if (Reach) { Focus = Reach; return; } float best = .35f; Vector3 dir = LookRot * Vector3.forward, eye = Eye;
+            Focus = null; FocusSwitch = -1; FocusOpen = null; if (Item) return; if (Reach) { Focus = Reach; return; } float best = .35f; Vector3 dir = LookRot * Vector3.forward, eye = Eye;
             foreach (var it in Job.Items)
             {
                 if (it.Delivered && !Job.C.Has(Mod.MoveOut) || it.Extra && !it.Open || !it.Col.enabled) continue; var near = it.Col.ClosestPoint(eye + Vector3.down * .5f); if (new Vector3(near.x - Feet.x, 0, near.z - Feet.z).magnitude > 1.15f || Mathf.Abs(near.y - Feet.y - 1) > 1.3f) continue;
@@ -184,6 +184,16 @@ namespace Hamal
             }
             for (int i = 0; i < Job.Plan.Switches.Count; i++) if ((Job.Plan.Switches[i] - eye).magnitude < 1.5f && Vector3.Dot(dir, (Job.Plan.Switches[i] - eye).normalized) > .6f) FocusSwitch = i;
             if (FocusSwitch >= 0 && best < .85f) Focus = null;
+            // Kapı ve pencere: ekranın ortasındaki seçilir. Önünde tutulacak eşya duruyorsa ya da zaten açıksa eşya önceliklidir.
+            var cam = Camera.main; if (!cam) return; float direct; int o = OpenSpot.Pick(Job.OpenSpots, cam.transform.position, cam.transform.forward, cur, out direct); if (o < 0) return; var op = Job.Openables[o]; if (direct < 0 && (Focus || FocusSwitch >= 0)) return;
+            RaycastHit h; if (Focus && (op.Open || Focus.Col.Raycast(cam.ScreenPointToRay(new Vector3(cam.pixelWidth / 2f, cam.pixelHeight / 2f)), out h, direct))) return; FocusOpen = op; Focus = null; FocusSwitch = -1;
+        }
+
+        /// Elleri doluyken kapalı kapıya geldi: kapı kendiliğinden açılmaz, ne yapacağını söyler.
+        void Barred()
+        {
+            if (!Item || !Job.Gate.Shut || Job.Gate.Open || GameInput.Move.magnitude < .3f || Time.time < shutSaid || !Job.Plan.Gate.Reach(cur)) return; var d = Job.Plan.Gate.C - cur; d.y = 0; var go = Quaternion.Euler(0, LookYaw, 0) * new Vector3(GameInput.Move.x, 0, GameInput.Move.y);
+            if (Vector3.Dot(go.normalized, d.normalized) < .6f) return; shutSaid = Time.time + 8; Job.Say(L.T("Kapı kapalı: eşyayı bırak, kapıyı elinle aç.", "The door is shut: put the item down and open it by hand."), false);
         }
 
         void Grab(ItemBody it)
@@ -462,13 +472,21 @@ namespace Hamal
         /// Oyuncu öbür bedene geçti: kalan kişi eşyayı bulunduğu uçtan tutmayı sürdürür.
         public void Swapped() { Side = Side == 1 ? 2 : Side == 2 ? 1 : Side; going = null; crumbs.Clear(); stuck = check = 0; Idle(); away = true; }
 
+        /// Kapalı apartman kapısı ustayla arasında mı? Kapıyı çırak açmaz: önünde bekler ve seslenir.
+        float knock; bool Behind(Vector3 to) { return Job.Gate.Shut && Job.Plan.Indoors(cur) != Job.Plan.Indoors(to); }
+        bool AtGate(Vector3 to)
+        {
+            var g = Job.Plan.Gate.C; if (!Behind(to) || cur.y > 1 || new Vector2(cur.x - g.x, cur.z - g.z).magnitude > 1.6f) return false;
+            if (!Job.Gate.Open && Time.time > knock) { knock = Time.time + 15; Voice("Kapı kapalı usta, sen açıver.", "The door's shut, boss. Open it for me, will you?"); } return true;
+        }
+
         // --- Yol tarifi: "az sağa", "az geri"
         float scan, said; Advise last; int lines; bool warned, zone;
         void Direct(float dt)
         {
             var it = Boss.Item; if (!it || Solo || (cur - Boss.FeetNow).magnitude > 8 || Boss.Mode == Grip.Lower || Boss.Mode == Grip.Rest) { warned = false; if (!it) zone = false; return; } said += dt; if ((scan -= dt) > 0) return; scan = .2f;
             if (Job.InZone && !zone) { zone = true; Tell(Words("Tamam usta, burası. Yavaş bırak.", "That's the spot, boss. Put it down gently."), Vector2.zero); return; } if (!Job.InZone) zone = false;
-            var mv = GameInput.Move; if (mv.magnitude < .3f) return; var view = Quaternion.Euler(0, Boss.LookYaw, 0); bool sideways = Mathf.Abs(mv.x) > Mathf.Abs(mv.y) * 1.2f; var dir = view * new Vector3(mv.x, 0, mv.y).normalized; RaycastHit h;
+            if (!Job.Gate.Open && Job.Plan.Gate.Reach(Boss.FeetNow)) return; /* kapalı kapı için yön tarif edilmez */ var mv = GameInput.Move; if (mv.magnitude < .3f) return; var view = Quaternion.Euler(0, Boss.LookYaw, 0); bool sideways = Mathf.Abs(mv.x) > Mathf.Abs(mv.y) * 1.2f; var dir = view * new Vector3(mv.x, 0, mv.y).normalized; RaycastHit h;
             float slope = Physics.Raycast(Boss.FeetNow + dir * .8f + Vector3.up * .9f, Vector3.down, out h, 2, Layers.Ground) ? h.point.y - Boss.FeetNow.y : 0; dir = (dir * .8f + Vector3.up * slope).normalized; Vector3 half = it.Def.Size * .48f, pos = it.Body.position; var rot = it.Body.rotation;
             float amount; var a = Guide.Look((s, turn) => { var q = turn ? Quaternion.AngleAxis(90, Vector3.up) * rot : rot; var c = pos + view * s; if ((turn || s != Vector3.zero) && Physics.CheckBox(c, half, q, 1 << Layers.World)) return true; RaycastHit k; return Physics.BoxCast(c, half, dir, out k, q, .65f, 1 << Layers.World) && k.normal.y < .6f; }, sideways, out amount);
             if (a == Advise.None) { if (warned && said > .7f) { warned = false; last = a; said = 0; Tell(Name + ": " + Guide.Say(Advise.Clear, 0, Usta, lines++), Vector2.zero); } return; }
@@ -552,7 +570,7 @@ namespace Hamal
         /// Yolu izler; sona varınca true. Uzun süre takılırsa bir sonraki noktaya geçer, oyunu kilitlemez.
         bool Go(float speed, float dt)
         {
-            if (way == null || step >= way.Count) { Walk(Vector3.zero, dt); return true; } var d = way[step] - cur; float high = Mathf.Abs(d.y); d.y = 0; float m = d.magnitude; bool end = step == way.Count - 1;
+            if (way == null || step >= way.Count) { Walk(Vector3.zero, dt); return true; } if (AtGate(way[step]) || step + 1 < way.Count && AtGate(way[step + 1])) { chock = 0; Walk(Vector3.zero, dt); return false; } var d = way[step] - cur; float high = Mathf.Abs(d.y); d.y = 0; float m = d.magnitude; bool end = step == way.Count - 1;
             if (m < (end ? .06f : .22f) && high < 1) { step++; chock = 0; Walk(end ? Vector3.zero : d.normalized * speed, dt); return end; }
             var want = d.normalized * Mathf.Min(speed, end ? m * 6 + .1f : speed); Face(want, dt); Walk(want, dt); chock = Vel.magnitude < .12f || high > 1.6f && m < .3f ? chock + dt : Mathf.Max(0, chock - dt);
             if (chock > 2.2f) { fails++; chock = 0; Warp(way[step] + Vector3.up * .05f); } return false;
@@ -663,7 +681,7 @@ namespace Hamal
             else if (going)
             {
                 Vector3 at = Pick(going); Physics.IgnoreCollision(Cc, going.Col, true); var d = at - cur; float dist = new Vector2(d.x, d.z).magnitude; stuck += dt;
-                Vector3 to = (cur - Boss.FeetNow).magnitude > 3.2f && crumbs.Count > 1 ? Follow() : d; to.y = 0; want = to.normalized * Mathf.Min(3.4f, to.magnitude * 6); Face(want, dt);
+                Vector3 to = (cur - Boss.FeetNow).magnitude > 3.2f && crumbs.Count > 1 ? Follow() : d; to.y = 0; want = to.normalized * Mathf.Min(3.4f, to.magnitude * 6); Face(want, dt); if (Behind(Boss.FeetNow)) { stuck = 0; if (AtGate(Boss.FeetNow)) want = Vector3.zero; }
                 // Dar yerde yolu bulamazsa yanına ışınlanır; oyunu kilitlemez
                 if (stuck > 5) { Warp(at + Vector3.up * .05f); dist = 0; }
                 if (dist < .3f && Mathf.Abs(d.y) < .6f || stuck > 5) { var it = going; going = null; stuck = check = 0; Take(it); Grips(); Sfx.Play("grab", cur, .5f, .9f); Voice("Tuttum, yürü usta!", "Got it, let's go!"); }
@@ -671,7 +689,7 @@ namespace Hamal
             }
             else
             {
-                float gap = (Boss.FeetNow - cur).magnitude; if (gap > 2.3f) { var f = Follow(); f.y = 0; want = f.normalized * (gap > 4 ? 3.6f : 1.95f); Face(want, dt); stuck = Vel.magnitude < .2f ? stuck + dt : 0; if (stuck > 3 || gap > 14) { Warp(crumbs[Mathf.Max(0, crumbs.Count - 4)] + Vector3.up * .05f); stuck = 0; } } else stuck = 0;
+                float gap = (Boss.FeetNow - cur).magnitude; if (gap > 2.3f) { var f = Follow(); f.y = 0; want = f.normalized * (gap > 4 ? 3.6f : 1.95f); Face(want, dt); bool shut = Behind(Boss.FeetNow); if (shut && AtGate(Boss.FeetNow)) want = Vector3.zero; stuck = !shut && Vel.magnitude < .2f ? stuck + dt : 0; if (!shut && (stuck > 3 || gap > 14)) { Warp(crumbs[Mathf.Max(0, crumbs.Count - 4)] + Vector3.up * .05f); stuck = 0; } } else stuck = 0;
                 Walk(want, dt);
             }
             Tire(dt);

@@ -24,6 +24,8 @@ namespace Hamal.Core
         public readonly List<Spot> Spots = new List<Spot>();
         public readonly List<Spot> TruckSpots = new List<Spot>();
         public readonly List<DoorSpec> Doors = new List<DoorSpec>();
+        public readonly List<WindowSpec> Windows = new List<WindowSpec>(); /// Apartman kapısının iki kanadı birlikte açılır
+        public OpenSpot Gate;
         public readonly List<PropSpec> Props = new List<PropSpec>();
         public readonly List<DecorSpec> Decor = new List<DecorSpec>();
         public readonly List<LampSpec> Lamps = new List<LampSpec>();
@@ -93,10 +95,11 @@ namespace Hamal.Core
                 if (f < Floor) Flights(y, low);
                 // Dış duvarlar
                 var front = new List<Opening>();
-                if (f == 0) front.Add(new Opening(SW / 2, EntryW, 0, 2.25f)); else front.Add(new Opening(SW / 2, 1.1f, .95f, 2.1f, true));
-                front.Add(new Opening(Ax0 + AW * .25f, 1.4f, .9f, 2.15f, true)); front.Add(new Opening(Ax0 + AW * .75f, 1.4f, .9f, 2.15f, true));
+                if (f == 0) front.Add(new Opening(SW / 2, EntryW, 0, 2.25f)); else front.Add(Casement(y, SW / 2, 1.1f, .95f, 2.1f, -1, 0, SW));
+                float wl = Ax0 + AW * .25f, wr = Ax0 + AW * .75f; // komşu dairelere girilmez, pencereleri sabittir
+                front.Add(dest ? Casement(y, wl, 1.4f, .9f, 2.15f, -1, Ax0, MidX) : new Opening(wl, 1.4f, .9f, 2.15f, true)); front.Add(dest ? Casement(y, wr, 1.4f, .9f, 2.15f, -1, MidX, Ax1) : new Opening(wr, 1.4f, .9f, 2.15f, true));
                 Walls.Build(Boxes, true, -.2f, Ax1 + .2f, -.2f, 0, y, y + H, Mat.Facade, fac, front);
-                Walls.Build(Boxes, true, -.2f, Ax1 + .2f, D, D + .2f, y, y + H, Mat.Facade, fac, new List<Opening> { new Opening(Ax0 + AW * .25f, 1.1f, 1f, 2.1f, true), new Opening(Ax0 + AW * .75f, .9f, 1.3f, 2.1f, true) });
+                Walls.Build(Boxes, true, -.2f, Ax1 + .2f, D, D + .2f, y, y + H, Mat.Facade, fac, new List<Opening> { dest ? Casement(y, wl, 1.1f, 1f, 2.1f, 1, Ax0, MidX) : new Opening(wl, 1.1f, 1f, 2.1f, true), dest ? Casement(y, wr, .9f, 1.3f, 2.1f, 1, MidX, Ax1) : new Opening(wr, .9f, 1.3f, 2.1f, true) });
                 Walls.Build(Boxes, false, 0, D, -.2f, 0, y, y + H, Mat.Facade, fac);
                 Walls.Build(Boxes, false, 0, D, Ax1, Ax1 + .2f, y, y + H, Mat.Facade, fac);
                 // Merdiven boşluğu ile daire arasındaki duvar
@@ -118,6 +121,7 @@ namespace Hamal.Core
             }
             Doors.Add(new DoorSpec { Hinge = new Vector3(SW / 2 - EntryW / 2, 0, -.1f), Width = EntryW / 2 - .02f, Height = 2.22f, Yaw = 0, OpenYaw = 100, Metal = true });
             Doors.Add(new DoorSpec { Hinge = new Vector3(SW / 2 + EntryW / 2, 0, -.1f), Width = EntryW / 2 - .02f, Height = 2.22f, Yaw = 180, OpenYaw = -100, Metal = true });
+            Gate = new OpenSpot { C = new Vector3(SW / 2, 1.11f, -.1f), Half = new Vector3(EntryW / 2, 1.11f, .05f), Far = 2.1f, X0 = 0, X1 = SW };
             Street(rng, fac); Dress(fac, low, flat, rng); StreetDress(rng); Furnish(rng);
             // Kırılabilir dekor
             for (int f = 0; f < Floor; f++)
@@ -125,6 +129,16 @@ namespace Hamal.Core
             Props.Add(new PropSpec { Kind = "vase", Pos = new Vector3(Ax1 - .25f, FloorY, CorrZ), Cost = 120 });
             CatA = new Vector3(.45f, FloorY, .5f); CatB = new Vector3(SW - .45f, FloorY, 1.3f);
         }
+
+        /// Açılabilen pencere: duvarda boşluğu ve kasası, ayrıca iki kanadı. outward: dışarının z yönü; x0-x1: odanın genişliği.
+        Opening Casement(float y, float x, float w, float y0, float y1, int outward, float x0, float x1)
+        {
+            float z = outward < 0 ? -.1f : D + .1f, h = y1 - y0; Windows.Add(new WindowSpec { Base = new Vector3(x, y + y0, z), Width = w, Height = h, Spot = new OpenSpot { C = new Vector3(x, y + y0 + h / 2, z), Half = new Vector3(w / 2, h / 2, .1f), Far = 1.9f, X0 = x0, X1 = x1, Out = outward } });
+            return new Opening(x, w, y0, y1) { Sash = true };
+        }
+
+        /// Dört dış duvarın içinde mi
+        public bool Indoors(Vector3 v) { return v.x > -.1f && v.x < Ax1 + .1f && v.z > -.1f && v.z < D + .1f; }
 
         void Flights(float y, Color low)
         {

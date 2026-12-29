@@ -14,6 +14,7 @@ Nakliyeci olduğun bir fizik oyunu: eşyayı kamyonetten iki elinle alır, dar a
 |---|---|
 | Yürü / koş | WASD / Shift (elinde eşya varken Shift yavaşlatır) |
 | Tut | Tutulacak yere bak, E (ilk el); öbür yere bak, yine E (ikinci el, kaldırır). Vazgeçmek için S |
+| Kapıyı, pencereyi aç / kapat | Elin boşken bak, E |
 | Eğilerek yavaşça bırak | E (bir kez; eğilirken ikinci basış eşyayı düşürür) |
 | Dinlen | G (eşyayla da, merdivende de) |
 | Eşyayı kaldır / indir | Boşluk / sol Ctrl ya da tekerlek |
@@ -37,6 +38,7 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 - **Tutma noktaları:** her eşyanın 24 duruşu için elin gerçekten kavrayabileceği kenar, alt yüz ve kulplar modelden önceden bulunur (`Resources/Grips.bytes`).
 - **Tutma yerini seç:** bakılan eşyada tutulabilecek yerler nokta olarak görünür. Sağdaki yeri sağ el, soldakini sol el tutar; ikinci el için yalnızca yetişilen yerler kalır. Düz, çıkıntısız yüzeyden tutulmaz. İkinci el seçilirken adamın yanından bakan küçük bir görüntü elin tam nereyi kavrayacağını gösterir.
 - **Saksı:** yalnızca saksı kısmından tutulur, yapraklarından tutulmaz; dalların yüze geldiği ve baş aşağı duruşlar atlanır.
+- **Kapı ve pencereler:** apartman kapısı kendiliğinden açılmaz; oyuncu açar, kapatana kadar açık kalır. Çırak kapalı kapının önünde bekler. Dairenin dört penceresi ve merdiven pencereleri içeriden tek tek açılır; açık pencereden eşya düşmez. Komşu dairelerin pencereleri sabittir.
 - **Yol tarifi:** çırak (ya da çırağı yönetirken usta) eşya takılacaksa "az sağa", "az geri" diye seslenir. Duvara sıkıştırılırsa kızar.
 - **Çalışkan çırak:** sen ağır eşyayla uğraşırken küçük eşyaları kendisi yerine taşır.
 - **Kolay teslim:** eşyayı yeşil yerin yaklaşık bir metre yakınına bırakmak yeter; yönü ne olursa olsun kendisi yerleşir.

@@ -20,7 +20,7 @@ static class Tests
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (a.Length > 0 && a[0] == "grips") { Bake(a.Skip(1).ToArray()); return 0; } GripTable.Loaded = GripTable.Load(File.ReadAllBytes(GripFile));
         if (a.Length > 1 && a[0] == "dump") { Dump(a[1]); return 0; }
-        Parallel.Invoke(Items, Buildings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, Ways, Bargains, Sides, Pot, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
+        Parallel.Invoke(Items, Buildings, Openings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, Ways, Bargains, Sides, Pot, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
         Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1;
     }
 
@@ -407,6 +407,35 @@ static class Tests
     static void Head(BuildingPlan p, float x, float y, float z, string t)
     { foreach (var b in p.Boxes) if (b.Kind == Solid.World && b.Pitch == 0) Ok(!Overlap(new Vector3(x, y + 1.2f, z), new Vector3(.54f, 1.3f, .2f), b), $"{t} merdivende baş payı {b.M} {b.C} {b.S}"); }
 
+    /// Açılan pencereler ve apartman kapısı: yetişilir, bakılan seçilir, kanatlar bir şeye girmez
+    static void Openings()
+    {
+        int windows = 0; float far = 0;
+        for (int seed = 1; seed <= 150; seed++)
+        {
+            var r = new Rng(seed); var items = Enumerable.Range(0, r.Int(1, 5)).Select(_ => r.Pick(ItemCatalog.All)).ToList(); var p = BuildingPlan.Create(seed, seed % 6, r.Value, items); if (p == null) continue; string t = "tohum " + seed;
+            Ok(p.Windows.Count == 4 + p.Floor, t + " pencere sayısı " + p.Windows.Count); var all = new List<OpenSpot> { p.Gate }; all.AddRange(p.Windows.Select(w => w.Spot)); windows += p.Windows.Count; var solid = p.Boxes.Where(b => b.Kind == Solid.World && b.Pitch == 0).ToList();
+            bool Free(Vector3 f) => !solid.Any(b => Overlap(f + new Vector3(0, .9f, 0), new Vector3(.5f, 1.6f, .5f), b)) && !p.Spots.Any(s => Overlap(f + new Vector3(0, .9f, 0), new Vector3(.5f, 1.6f, .5f), new Box(s.Pos, ItemCatalog.Get(s.Item).Size, 0, Color.white)));
+            for (int i = 1; i < all.Count; i++)
+            {   // Eşyalar yerindeyken bile önünde durulup yetişilen ve bakınca seçilen bir yer olmalı
+                var o = all[i]; var w = p.Windows[i - 1]; float floor = (int)((w.Base.y - .5f) / BuildingPlan.H) * BuildingPlan.H, best = 1e9f;
+                for (float x = o.X0 + .3f; x < o.X1 - .25f; x += .1f) for (float z = .3f; z < 2.4f; z += .1f)
+                {
+                    var f = new Vector3(x, floor, o.Out < 0 ? z : p.D - z); if (!o.Reach(f) || !Free(f)) continue; best = Mathf.Min(best, z); var eye = f + new Vector3(0, 1.62f, 0);
+                    Ok(OpenSpot.Pick(all, eye, (o.C - eye).normalized, f, out float d) == i && d >= 0, $"{t} pencere {i} bakınca seçilmiyor {f}"); Ok(!o.Reach(f + new Vector3(0, BuildingPlan.H, 0)) && !o.Reach(f - new Vector3(0, BuildingPlan.H, 0)), t + " başka kattan yetişiyor");
+                }
+                Ok(best < 9, $"{t} pencere {i} yanına varılamıyor"); if (best < 9) far = Mathf.Max(far, best); Ok(!o.Reach(new Vector3(o.C.x, floor, o.C.z + o.Out * .6f)), t + " dışarıdan yetişiyor"); Ok(!solid.Any(b => Overlap(o.C, o.Half * 2 - new Vector3(.02f, .02f, 0), b)), t + " pencere boşluğu dolu");
+                foreach (int s in new[] { -1, 1 }) foreach (var q in w.Placed(s, 1)) { float n = Mathf.Abs(q.C.z - w.Base.z), side = (q.C.x - w.Base.x) * s; Ok((q.C.z - w.Base.z) * o.Out > -.05f && n < w.Width / 2 && side > 0 && side < w.Width / 2, t + " kanat yanlış yöne açılıyor " + q.C); foreach (var b in solid) Ok(!Overlap(q.C, new Vector3(.01f, q.S.y, .01f), b), t + " kanat duvarda " + b.C); }
+                foreach (int s in new[] { -1, 1 }) foreach (var q in w.Placed(s, 0)) Ok((q.C.x - w.Base.x) * s > 0 && Mathf.Abs(q.C.z - w.Base.z) < .05f, t + " kapalı kanat yerinde değil");
+            }
+            // Kapı: iki yandan yetişilir, yan daireden yetişilmez; kanatların döndüğü yer boştur, önünde geri çekilecek yer vardır
+            var g = p.Gate; foreach (float z in new[] { -1.4f, .9f }) { var f = new Vector3(p.SW / 2, 0, z); var eye = f + new Vector3(0, 1.62f, 0); Ok(OpenSpot.Pick(all, eye, new Vector3(0, -.1f, z < 0 ? 1 : -1).normalized, f, out _) == 0, t + " kapı seçilmiyor " + z); Clear(p, f, t + " kapı önü " + z); }
+            Ok(!g.Reach(new Vector3(p.Ax0 + .3f, 0, .5f)), t + " kapıya duvardan yetişiyor"); Ok(!solid.Any(b => Overlap(new Vector3(g.C.x, 1.15f, g.C.z - g.Half.x / 2), new Vector3(g.Half.x * 2 - .02f, 2, g.Half.x), b)), t + " kapı bir yere çarpıyor");
+            Ok(p.Indoors(new Vector3(p.SW / 2, 0, .3f)) && !p.Indoors(new Vector3(p.SW / 2, 0, -.7f)) && !p.Indoors(p.PlayerSpawn) && !p.Indoors(new Vector3(p.SW / 2, 0, p.D + 1)), t + " içerisi-dışarısı");
+        }
+        Console.WriteLine($"{windows} pencere açılabiliyor, en uzak duruş {far:F1} m");
+    }
+
     static void Economy()
     {
         // Oyuncu gibi: hep ilk/ikinci işi yap, parayı geliştirmeye harca
@@ -475,6 +504,8 @@ static class Tests
             js.Add($"{{\"n\":\"{name}\",\"m\":{mat},\"v\":{k.V.Count},\"t\":{k.T.Count},\"o\":{at}}}"); tris += k.T.Count / 3;
             foreach (var v in k.V) { bin.Write(v.x); bin.Write(v.y); bin.Write(v.z); } foreach (var v in k.N) { bin.Write(v.x); bin.Write(v.y); bin.Write(v.z); } foreach (var c in k.Col) { bin.Write(c.r); bin.Write(c.g); bin.Write(c.b); } foreach (int t in k.T) bin.Write(t); at += (k.V.Count * 9 + k.T.Count) * 4;
         }
+        float.TryParse(Environment.GetEnvironmentVariable("ACIK"), out float ajar); // ACIK=1: pencereler açık çizilir
+        foreach (var w in p.Windows) foreach (int s in new[] { -1, 1 }) p.Boxes.AddRange(w.Placed(s, ajar));
         foreach (var g in MeshKit.Group(p.Boxes, .006f)) Put("level", (int)g.Key, g.Value); foreach (var g in MeshKit.Group(p.LitWindows, 0)) Put("lit", (int)g.Key, g.Value); int level = tris;
         foreach (var d in ItemCatalog.All) { if (d.Art) continue; int t0 = tris; foreach (var g in MeshKit.Group(ItemCatalog.Model(d), .006f)) Put("item:" + d.Id, (int)g.Key, g.Value); if (tris - t0 > 40000) Console.WriteLine($"{d.Id} ağır: {tris - t0}"); }
         foreach (var (name, slump, hits) in new[] { ("ezik1", .06f, 1), ("ezik2", .22f, 2), ("ezik3", .5f, 3) })
