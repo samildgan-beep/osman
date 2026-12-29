@@ -12,8 +12,10 @@ namespace Hamal.Core
         public static Vector3 Hand(Vector3 target, Vector3 pos, Vector3 vel, Vector3 targetVel, float share, float maxForce)
         {
             Vector3 f = share * (Omega * Omega * Vector3.ClampMagnitude(target - pos, .35f) + 2 * Zeta * Omega * (targetVel - vel));
-            f.y += share * G;
-            return Vector3.ClampMagnitude(f, maxForce);
+            // Önce ağırlık taşınır, yana çekişe kalan güç gider: duvara dayanan ya da hızla çekilen eşya elden aşağı sarkmaz.
+            // Bütün güç ağırlığa gitse de eşyayı sürüyecek kadarı (dörtte biri) bacaklardan gelir.
+            f.y = Mathf.Clamp(f.y + share * G, -maxForce, maxForce); var side = Vector3.ClampMagnitude(new Vector3(f.x, 0, f.z), Mathf.Max(maxForce * .25f, Mathf.Sqrt(Mathf.Max(0, maxForce * maxForce - f.y * f.y))));
+            return new Vector3(side.x, f.y, side.z);
         }
 
         /// Bileklerin düzeltici torku. axisAngle: hedefe kalan dönüş (radyan), dünya ekseninde.

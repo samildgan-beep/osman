@@ -9,15 +9,17 @@ namespace Hamal
     {
         sealed class Model { public HumanData D; public Mesh Body, Head; public Material[] BodyMats, HeadMats; }
         static readonly Dictionary<string, Model> models = new Dictionary<string, Model>();
-        BodyPose pose; Transform[] bones; SkinnedMeshRenderer body, head; int headBone, eyeL, eyeR;
+        BodyPose pose; Transform[] bones; SkinnedMeshRenderer body, head; int headBone, eyeL, eyeR, waist;
 
         public Vector3 HeadPos { get { return pose.P[headBone]; } }
+        /// Belin arkası: ağrı işareti burada görünür.
+        public Vector3 Waist { get { return pose.P[waist] + pose.R[waist] * new Vector3(0, .05f, -.12f); } }
         public Vector3 EyePos { get { return (pose.P[eyeL] + pose.P[eyeR]) / 2; } }
 
         public void Build(string who)
         {
             Model m; if (!models.TryGetValue(who, out m) || !m.Body) models[who] = m = Load(who); QualitySettings.skinWeights = SkinWeights.FourBones;
-            pose = new BodyPose(m.D); headBone = m.D.Index("head"); eyeL = m.D.Index("eye.L"); eyeR = m.D.Index("eye.R"); bones = new Transform[m.D.Bones.Length];
+            pose = new BodyPose(m.D); headBone = m.D.Index("head"); waist = m.D.Index("spine05"); eyeL = m.D.Index("eye.L"); eyeR = m.D.Index("eye.R"); bones = new Transform[m.D.Bones.Length];
             for (int i = 0; i < bones.Length; i++) { bones[i] = new GameObject(m.D.Bones[i]).transform; bones[i].SetParent(transform, false); bones[i].localPosition = m.D.Joint[i]; }
             body = Skin("Gövde", m.Body, m.BodyMats); head = Skin("Baş", m.Head, m.HeadMats);
         }

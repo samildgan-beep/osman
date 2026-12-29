@@ -46,6 +46,7 @@ Dokunmatik ekranda aynı işlevler ekran düğmeleriyle çalışır.
 - **Bölüm seç (deneme):** ana menüde 12 bölümün hepsi açıktır; burada oynamak kaydı değiştirmez.
 - **Denge:** taşıyan kişi eşya ağırlaştıkça sırtını geriye yaslar; sırtta taşırken öne eğilir.
 - **Bel ağrısı:** ağır yük taşırken beli ağrır ve yavaşlar; eli boşken ağrımaz, kalan ağrı çabuk geçer. Dinlenmeden de gidilebilir.
+- **Bel zorlanması uyarısı:** oyun, ellerin o anda uyguladığı kuvvetten bele binen yükü hesaplar (ağırlık, eşyanın gövdeden uzaklığı, eğilme, merdiven, bükülme, sıkışan eşyayı zorlama, yorgunluk). Güvenli sınır aşılınca adamın belinde işaret yanar; solda nedeni ve ne yapılacağı yazar. Yardım eden çırağın da beli zorlanır. Omuz, sırt ve ikinci kişi yükü gerçekten azaltır. Hesap `Core/Strain.cs` içindedir.
 - **Ev sahipleri:** her işte beş kadından biri evdedir: Elif aceleci, Pelin pazarlıkçı, Ayla duygusal, Nermin titiz, Müzeyyen sıcakkanlı. Hamalı dairenin iç kapısında karşılar, odayı önden gidip gösterir, uzaktan izler, ara sıra yaklaşır, büyük eşyada kapıyı tutar ve yoldan çekilir. Eşya konunca beğenir ya da "biraz sola" der; temiz işte sarılıp su veya tatlı verir (güç gelir, bel ağrısı azalır). Duvara yaklaşınca gerilir, çiziği eğilip inceler, düşen eşyada önce "iyi misin?" diye sorar.
 - **Ev sahibinin hafızası:** ilk çizikte uyarır, üçüncüde sabrı taşar; öfkesi zamanla geçer. Replikler `Core/HostLines.cs` içindedir (kadın başına 22 olay, olay başına 6 İngilizce replik); kararlar `HostBrain.cs`, duygular `HostMind.cs`, duruşlar `Acting.cs`.
 - **Pazarlık:** iş sonunda gün boyu yaşananları sayar (çizik, düşme, duvar, kırılan) ve ücreti ona göre kırmaya çalışır: kabul et, orta yolu bul ya da diret. Tertemiz günde tam öder; yalnızca Pelin yine de şansını dener.
@@ -65,6 +66,11 @@ Yalnızca ev sahibi (replikler, duygular, duruşlar, benzetilmiş taşınma gün
 
 ```bash
 cd "Tools~/CoreTests" && dotnet run -- host
+```
+Yalnızca eşya fiziği ve bel yükü (her eşyanın yük tablosunu da yazar):
+
+```bash
+cd "Tools~/CoreTests" && dotnet run -- back
 ```
 Tutma noktalarını yeniden bulmak (eşya modeli değişince):
 
