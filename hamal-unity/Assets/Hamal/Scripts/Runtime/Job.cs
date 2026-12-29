@@ -72,17 +72,18 @@ namespace Hamal
             if (p.Kind == "shoes") { h = .16f; for (int i = 0; i < 4; i++) k.Add(new Box(new Vector3(-.15f + i * .1f, .06f, i / 2 * .05f), new Vector3(.08f, .11f, .27f), Mat.Rubber, i < 2 ? new Color(.2f, .13f, .1f) : blue, Solid.Visual)); }
             
             var g = new GameObject(p.Kind) { layer = Layers.Prop }; g.transform.SetParent(transform, false); g.transform.position = p.Pos; if (k.Count > 0) MeshKitUnity.Combine(k, g.transform, true, .02f); else { string id = p.Kind == "vase" ? "vase" : "d_pot"; var a = new GameObject(id).transform; a.SetParent(g.transform, false); float size = h / ArtKit.Size(id).y; a.localScale = Vector3.one * size; a.localPosition = new Vector3(0, h / 2, 0); ArtKit.Build(id, a, null); } var c = g.AddComponent<BoxCollider>(); c.center = new Vector3(0, h / 2, 0); c.size = new Vector3(p.Kind == "shoes" ? .42f : .26f, h, .28f); var b = g.AddComponent<Rigidbody>(); b.mass = 3; b.interpolation = RigidbodyInterpolation.Interpolate;
-            var r = g.AddComponent<Prop>(); r.OnHit = s => { if (s < .7f || p.Kind == "shoes") return; Fx.Glass(g.transform.position + Vector3.up * .2f); Sfx.Play("glass", g.transform.position, .8f, 1.2f); Bumps += 2; HostSay(Talk.Wall); Say(p.Kind == "vase" ? L.T("Vazo kırıldı!", "You broke a vase!") : L.T("Saksı kırıldı!", "You broke a flowerpot!"), true); g.SetActive(false); };
+            var r = g.AddComponent<Prop>(); r.OnHit = s => { if (s < .7f || p.Kind == "shoes") return; Fx.Glass(g.transform.position + Vector3.up * .2f); Sfx.Play("glass", g.transform.position, .8f, 1.2f); Bumps += 2; if (Lady) Lady.Smashed(); Say(p.Kind == "vase" ? L.T("Vazo kırıldı!", "You broke a vase!") : L.T("Saksı kırıldı!", "You broke a flowerpot!"), true); g.SetActive(false); };
         }
 
         public void Say(string m, bool bad) { Message = m; MessageBad = bad; MessageUntil = Time.time + 3.5f; }
         public void Tip(int i) { if (!Showcase && Save.Tip(i)) Game.I.Card(i); }
-        public void HostSay(Talk t) { if (Lady) Lady.Say(t); }
+        /// Eşya elden düştü ya da sert yere vurdu.
+        public void Dropped(ItemBody it) { if (Lady) Lady.Dropped(it); }
 
         /// Taşınan eşya bir yere değdi: yönü ve zararı arayüze yazar.
         public void Touched(ItemBody it, Vector3 at, Vector3 normal, float loss, bool wall)
         {
-            if (loss > .03f) HostSay(Talk.Hurt); else if (wall) HostSay(Talk.Wall); if (!Player || Player.Item != it) return;
+            if (wall && Lady) Lady.Bumped(); if (!Player || Player.Item != it) return;
             var side = ContactAdvice.Where(Quaternion.Euler(0, -Player.LookYaw, 0) * (at - it.transform.position), CarryMath.Extents(Quaternion.Euler(0, Player.Yaw - Player.LookYaw, 0) * Player.Hold, it.Def.Size), normal.y); // sağ-sol, ekranda görülen yöndür
             if (side == Side.Bottom && Player.Mode != Grip.Carry) return;
             bool hard = loss > .004f || wall; if (!hard && Time.time < TouchUntil && (TouchLoss > 0 || TouchWall)) return; TouchSide = side; TouchAt = at; TouchLoss = loss; TouchWall = wall; TouchUntil = Time.time + (hard ? 2.6f : 1.1f); Tip(3);
@@ -103,7 +104,7 @@ namespace Hamal
             if (Showcase) return; if (!Game.I.Free) Seconds += Time.deltaTime;
             if (C.Has(Mod.Rain)) { if (!rain) rain = Fx.Rain(transform); rain.transform.position = new Vector3(cam.transform.position.x, Mathf.Max(18, cam.transform.position.y + 8), Mathf.Min(cam.transform.position.z, -3)); }
             foreach (var it in Items) Deliver(it);
-            Favours(); if (Delivered == Count && (Asked == Errands.Count && !Favour || refused)) { done += Time.deltaTime; if (done > 1.6f && Finished != null) { var f = Finished; Finished = null; f(); } } else done = 0;
+            Favours(); if (Delivered == Count && (Asked == Errands.Count && !Favour || refused)) { done += Time.deltaTime; if (done > 1.6f && !(Lady && Lady.Busy && done < 24) && Finished != null) { var f = Finished; Finished = null; f(); } } else done = 0;
         }
 
         void Deliver(ItemBody it)
@@ -115,7 +116,7 @@ namespace Hamal
             // Yeşil yere yakın bırakmak yeter: yönü, yatıklığı önemli değildir; en yakın boş yere kendisi yerleşir
             Spot best = null; float near = 1e9f; foreach (var s in Goals) if (Fits(it, s)) { float d = (it.transform.position - s.Pos).sqrMagnitude; if (d < near) { near = d; best = s; } }
             if (best == null) return; foreach (var c in Physics.OverlapBox(best.Pos, it.Def.Size * .44f, Quaternion.Euler(0, best.Yaw, 0), 1 << Layers.Item)) if (c != it.Col) { if (Time.time > warn) { warn = Time.time + 6; Say(L.T("Yeşil yerde başka bir eşya duruyor, önce onu çek.", "Another item is on the green spot. Move it first."), true); } return; }
-            it.Goal = best; it.Delivered = true; it.Body.isKinematic = true; Player.Pass(it); if (Partner) Partner.Pass(it); Celebrate(it); StartCoroutine(Settle(it, best));
+            float off = Lady ? Lady.Shift(it, best) : 0; it.Goal = best; it.Delivered = true; it.Body.isKinematic = true; Player.Pass(it); if (Partner) Partner.Pass(it); Celebrate(it, off); StartCoroutine(Settle(it, best, off == 0 ? best.Pos : best.Pos + Lady.Across(best) * off));
         }
         /// Eşya bu yeşil yere bırakılabilir mi? Arada duvar varsa sayılmaz.
         bool Fits(ItemBody it, Spot s)
@@ -130,11 +131,11 @@ namespace Hamal
         void Favours()
         {
             if (GameInput.No) Refuse();
-            if (refused || Asked >= Errands.Count || Favour || Player.Item || Delivered < Mathf.Min(Asked + 1, Count) || Delivered < Count && !HostPath.InFlat(Plan, Player.FeetNow)) { ask = 0; return; }
+            if (Lady && Lady.Busy || refused || Asked >= Errands.Count || Favour || Player.Item || Delivered < Mathf.Min(Asked + 1, Count) || Delivered < Count && !HostPath.InFlat(Plan, Player.FeetNow)) { ask = 0; return; }
             if ((ask += Time.deltaTime) < 3) return; ask = 0; var e = Errands[Asked]; favours[Asked].Open = true; Asked++; Goal(e.To); ghostsRefresh = true; Lady.Ask(e.Ask); Sfx.Ui("click"); Say(L.T("Ek görev: ", "Extra task: ") + e.Item.Name + " → " + Errand.Place(e.To.Room) + "  +" + e.Pay + " ₺", false); MessageUntil = Time.time + 7;
         }
-        System.Collections.IEnumerator Settle(ItemBody it, Spot s) { var p = it.transform.position; var q = it.transform.rotation; float lift = .04f + (1 - Mathf.Clamp01(it.transform.up.y)) * .3f; for (float t = 0; t < 1 && it.Delivered; t += Time.deltaTime * 3) { float k = Mathf.SmoothStep(0, 1, t); it.transform.SetPositionAndRotation(Vector3.Lerp(p, s.Pos, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * lift), Quaternion.Slerp(q, Quaternion.Euler(0, s.Yaw, 0), k)); yield return null; } }
-        void Celebrate(ItemBody it) { ghostsRefresh = true; if (it.Extra) { int pay = Mathf.RoundToInt(Errands[favours.IndexOf(it)].Pay * it.Condition); ErrandPay += pay; ask = 0; } if (Lady) Lady.Received(it, Items.TrueForAll(i => i == it || i.Delivered)); Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
+        System.Collections.IEnumerator Settle(ItemBody it, Spot s, Vector3 to) { var p = it.transform.position; var q = it.transform.rotation; float lift = .04f + (1 - Mathf.Clamp01(it.transform.up.y)) * .3f; for (float t = 0; t < 1 && it.Delivered; t += Time.deltaTime * 3) { float k = Mathf.SmoothStep(0, 1, t); it.transform.SetPositionAndRotation(Vector3.Lerp(p, to, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * lift), Quaternion.Slerp(q, Quaternion.Euler(0, s.Yaw, 0), k)); yield return null; } }
+        void Celebrate(ItemBody it, float off = 0) { ghostsRefresh = true; if (it.Extra) { int pay = Mathf.RoundToInt(Errands[favours.IndexOf(it)].Pay * it.Condition); ErrandPay += pay; ask = 0; } if (Lady) Lady.Received(it, Items.TrueForAll(i => i == it || i.Delivered), off); Sfx.Ui("success"); Fx.Confetti(it.transform.position + Vector3.up * it.Def.Size.y / 2); Say(it.Def.Name + L.T(" teslim edildi — sağlamlık %", " delivered — condition ") + Mathf.RoundToInt(it.Condition * 100) + L.T("", "%"), false); }
         bool ghostsRefresh;
         void LateUpdate()
         {

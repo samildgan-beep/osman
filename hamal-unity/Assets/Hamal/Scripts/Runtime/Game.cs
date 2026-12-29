@@ -57,7 +57,7 @@ namespace Hamal
         public void Finish()
         {
             if (Job.Player.Item) Job.Player.Release(); Last = Job.Result(); Free = HideUi = false; Deal = null;
-            if (Last.Delivered == Last.Count && Last.Total >= 40) { Deal = new Haggle(Last.Total, Last.Condition, Job.Bumps, Job.C.Lady, Job.C.Seed); Go(Screen_.Haggle); Sfx.Ui("bad"); } else Pay();
+            if (Last.Delivered == Last.Count && Last.Total >= 40) { Deal = new Haggle(Last.Total, Last.Condition, Job.Lady.Mind, Job.C.Seed); Go(Screen_.Haggle); Sfx.Ui(Deal.Done ? "success" : "bad"); } else Pay();
         }
         /// Pazarlık bitti (ya da hiç olmadı): para kasaya girer, sonuç ekranı açılır.
         public void Pay()

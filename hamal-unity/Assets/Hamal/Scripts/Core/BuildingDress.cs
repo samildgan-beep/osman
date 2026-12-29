@@ -42,6 +42,15 @@ namespace Hamal.Core
             Rooms(FloorY, flat, rng);
         }
 
+        /// Dairenin iç kapısı: menteşesi mutfak tarafında, içeri açılır. Parçalar menteşeye göredir, kanat +x'e uzanır.
+        public Vector3 FlatHinge { get { return new Vector3(Ax0 + .025f, FloorY + .012f, CorrZ + DoorW / 2); } }
+        public List<Box> FlatDoor()
+        {
+            float w = DoorW - .02f, h = DoorH - .02f; var wood = C(.45f,.26f,.15f); var r = new List<Box> { Box.MinMax(.01f, 0, 0, w, h, .042f, Mat.Wood, wood, Solid.Visual) };
+            foreach (float z in new[] { -.006f, .036f }) for (int k = 0; k < 2; k++) r.Add(Box.MinMax(.13f, k == 0 ? .16f : 1.18f, z, w - .13f, k == 0 ? .92f : 1.96f, z + .012f, Mat.Wood, wood * 1.14f, Solid.Visual));
+            foreach (float z in new[] { -.03f, .072f }) { r.Add(new Box(new Vector3(w - .1f, 1.05f, z), new Vector3(.12f, .022f, .022f), Mat.Metal, BrassC, Solid.Visual)); r.Add(new Box(new Vector3(w - .055f, 1.05f, z < 0 ? -.012f : .054f), new Vector3(.03f, .14f, .024f), Mat.Metal, BrassC, Solid.Visual)); } return r;
+        }
+
         void Casing(float a, float b, float y, float z, float w, Color c) { const float t = .09f; P(a, y, z - w / 2 - t, b, y + DoorH + t, z - w / 2, Mat.Wood, c, Form.Box, .008f); P(a, y, z + w / 2, b, y + DoorH + t, z + w / 2 + t, Mat.Wood, c, Form.Box, .008f); P(a, y + DoorH, z - w / 2, b, y + DoorH + t, z + w / 2, Mat.Wood, c, Form.Box, .008f); }
         void Skirt(float x0, float x1, float y, Color c, float z1) { P(x0 + .008f, y, 0, x0 + .024f, y + .1f, z1, Mat.Marble, c + Trim * .25f, Form.Box, .005f); P(x1 - .016f, y, 0, x1, y + .1f, CorrZ - DoorW / 2 - .1f, Mat.Marble, c + Trim * .25f, Form.Box, .005f); }
 

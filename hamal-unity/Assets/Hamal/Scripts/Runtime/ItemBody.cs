@@ -31,6 +31,7 @@ namespace Hamal
             var p = c.GetContact(0); float speed = Mathf.Abs(Vector3.Dot(c.relativeVelocity, p.normal)); if (speed < .25f) return;
             var prop = c.collider.GetComponentInParent<Prop>(); if (prop) { prop.Hit(speed); if (prop.Soft) return; }
             Sfx.Play(Def.Room == Room.Kitchen || Def.Room == Room.Bath ? "clang" : "thud", p.point, Mathf.Clamp01(speed / 3), Mathf.Lerp(1.25f, .7f, Def.Mass / 100));
+            if (Carriers == 0 && speed > 1.3f && p.normal.y > .5f) job.Dropped(this);
             float loss = Mathf.Min(Condition, DamageRules.Hit(Def, speed, Mathf.Abs(Vector3.Dot(transform.forward, p.normal)), job.Save.Softness)); bool wall = false;
             Hurt(loss, p.point, true); if (loss > .004f) Crush(p.point, p.normal, loss);
             if (c.collider.gameObject.layer == Layers.World && Mathf.Abs(p.normal.y) < .5f) { wall = DamageRules.WallHit(speed, Def.Mass); if (wall) { job.Bumps++; Fx.Scuff(p.point, p.normal, job.transform); } }

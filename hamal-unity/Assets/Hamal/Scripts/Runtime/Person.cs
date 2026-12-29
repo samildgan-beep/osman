@@ -228,8 +228,8 @@ namespace Hamal
         {
             otherBack = Mathf.Max(0, otherBack - 3 * dt); float was = Back; Hurt(BackRules.Rate(Load, Stamina / StaminaMax, Item, Resting, Vel.magnitude > .3f) * dt); if (Resting || !Item) return;
             if (Back > BackRules.Ache || Stamina < StaminaMax * .15f) Job.Tip(2);
-            if (was < BackRules.Ache && Back >= BackRules.Ache) { ache = Time.time + 14; Job.Say(L.T("Belin ağrımaya başladı. G ile dinlen.", "Your back starts to ache. Rest with G."), true); Job.HostSay(Talk.Rest); }
-            else if (Back > BackRules.Bad && Time.time > ache) { ache = Time.time + 14; Job.Say(L.T("Belin çok ağrıyor! Dinlenmezsen ancak ağır ağır yürürsün.", "Your back is killing you! Without rest you can only shuffle."), true); Job.HostSay(Talk.Rest); }
+            if (was < BackRules.Ache && Back >= BackRules.Ache) { ache = Time.time + 14; Job.Say(L.T("Belin ağrımaya başladı. G ile dinlen.", "Your back starts to ache. Rest with G."), true); if (Job.Lady) Job.Lady.Ached(); }
+            else if (Back > BackRules.Bad && Time.time > ache) { ache = Time.time + 14; Job.Say(L.T("Belin çok ağrıyor! Dinlenmezsen ancak ağır ağır yürürsün.", "Your back is killing you! Without rest you can only shuffle."), true); if (Job.Lady) Job.Lady.Ached(); }
         }
 
         void FixedUpdate()

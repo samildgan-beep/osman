@@ -18,7 +18,7 @@ namespace UnityEngine
         public static Vector3 Max(Vector3 a, Vector3 b) => new Vector3(Math.Max(a.x, b.x), Math.Max(a.y, b.y), Math.Max(a.z, b.z));
         public static Vector3 Cross(Vector3 a, Vector3 b) => new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
         public static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z; public float sqrMagnitude => Dot(this, this); public Vector3 normalized { get { float l = magnitude; return l > 1e-5f ? this / l : zero; } }
-        public static Vector3 forward => new Vector3(0, 0, 1); public static Vector3 right => new Vector3(1, 0, 0); public static Vector3 down => new Vector3(0, -1, 0); public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a + (b - a) * Mathf.Clamp01(t);
+        public static Vector3 forward => new Vector3(0, 0, 1); public static Vector3 back => new Vector3(0, 0, -1); public static Vector3 right => new Vector3(1, 0, 0); public static Vector3 down => new Vector3(0, -1, 0); public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a + (b - a) * Mathf.Clamp01(t);
         public static Vector3 ProjectOnPlane(Vector3 v, Vector3 n) { float s = Dot(n, n); return s < 1e-9f ? v : v - n * (Dot(v, n) / s); }
         public static Vector3 ClampMagnitude(Vector3 v, float m) { float l = v.magnitude; return l > m ? v * (m / l) : v; }
         public override string ToString() => $"({x:F2}, {y:F2}, {z:F2})";
@@ -64,6 +64,7 @@ namespace UnityEngine
     public static class Mathf
     {
         public static float MoveTowards(float a, float b, float d) => Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d;
+        public static float DeltaAngle(float a, float b) { float d = Repeat(b - a, 360); return d > 180 ? d - 360 : d; }
         public static int FloorToInt(float v) => (int)Math.Floor(v);
 
         public const float PI = (float)Math.PI; public static float Pow(float a, float b) => (float)Math.Pow(a, b);

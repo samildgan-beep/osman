@@ -19,8 +19,9 @@ static class Tests
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         if (a.Length > 0 && a[0] == "grips") { Bake(a.Skip(1).ToArray()); return 0; } GripTable.Loaded = GripTable.Load(File.ReadAllBytes(GripFile));
+        if (a.Length > 0 && a[0] == "host") { Parallel.Invoke(Voices, Moods, Bargains, () => Gestures(0), () => Gestures(1), () => Gestures(2), () => Gestures(3), () => Gestures(4), () => Days(0), () => Days(1), () => Days(2), () => Days(3)); Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1; }
         if (a.Length > 1 && a[0] == "dump") { Dump(a[1]); return 0; }
-        Parallel.Invoke(Items, Buildings, Openings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, Ways, Bargains, Sides, Pot, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
+        Parallel.Invoke(Items, Buildings, Openings, Economy, Carry, Damage, Dents, PutDown, Shift, Advice, () => Hosts(1), () => Hosts(76), () => People("usta"), () => People("cirak"), Zones, Chapters, Backs, Guides, Peeks, Shoulders, Ways, Bargains, Voices, Moods, () => Gestures(0), () => Gestures(1), () => Gestures(2), () => Gestures(3), () => Gestures(4), () => Days(0), () => Days(1), () => Days(2), () => Days(3), Sides, Pot, () => Pairs(0), () => Pairs(1), () => Pairs(2), () => Pairs(3), () => Grips(0), () => Grips(1), () => Grips(2), () => Grips(3), () => Grips(0, "cirak"), () => Grips(1, "cirak"), () => Grips(2, "cirak"), () => Grips(3, "cirak"));
         Console.WriteLine($"{n - bad}/{n} kontrol geçti"); return bad == 0 ? 0 : 1;
     }
 
@@ -301,15 +302,82 @@ static class Tests
 
     static void Bargains()
     {
-        int won = 0, lost = 0; for (int seed = 0; seed < 400; seed++) foreach (float q in new[] { 1f, .8f, .3f }) foreach (int bumps in new[] { 0, 12 }) for (int way = 0; way < 8; way++)
+        int won = 0, lost = 0; for (int seed = 0; seed < 400; seed++) foreach (float q in new[] { 1f, .8f, .3f }) foreach (int bumps in new[] { 1, 12 }) for (int way = 0; way < 8; way++)
         {
-            int full = 40 + seed * 5; var h = new Haggle(full, q, bumps, Hostess.All[seed % 5], seed); int first = h.Offer; Ok(first < full && first >= full * .6f - 5, $"ilk teklif {first}/{full}"); Ok(h.Line.Length > 20, "pazarlık sözü");
+            int full = 40 + seed * 5; var mind = new HostMind(Hostess.All[seed % 5], seed); for (int b = 0; b < bumps; b++) mind.Hit(); var h = new Haggle(full, q, mind, seed); int first = h.Offer; Ok(first < full && first >= full * .6f - 5, $"ilk teklif {first}/{full}"); Ok(h.Line.Length > 20, "pazarlık sözü");
             for (int k = 0; k < 6; k++) { int was = h.Offer; bool open = !h.Done && !h.Last; if ((way >> k % 3 & 1) == 0) { h.Halfway(); Ok(h.Offer >= was, "orta yol düştü"); } else h.Insist(); if (!open) Ok(h.Offer == was, "bitmiş pazarlık değişti"); Ok(h.Offer >= full * .55f - 5 && h.Offer <= full, "teklif sınırı"); if (h.Offer == full) Ok(h.Done, "tam ücrette biter"); }
             Ok(h.Done || h.Last, "pazarlık bitmiyor"); if (h.Offer == full) won++; else lost++; h.Accept(); Ok(h.Done, "kabul"); var res = new JobResult { Total = full }; Company.Agree(res, h.Offer); Ok(res.Total == h.Offer && res.Haggled == h.Offer - full, "pazarlık kasaya");
         }
         Ok(won > 0 && lost > 0, "pazarlık tek sonuçlu"); Console.WriteLine($"pazarlık: {won} tam ücret, {lost} indirim");
-        foreach (var h in Hostess.All) foreach (Talk t in Enum.GetValues(typeof(Talk))) { var tr = h.Lines[(int)t]; var en = h.LinesEn[(int)t]; Ok(tr.All(x => x.Length > 3) && en.All(x => x.Length > 3 && !x.Any(ch => "çğıöşüÇĞİÖŞÜ".Contains(ch))), h.Id + " İngilizce " + t); if (t == Talk.Scratch) Ok(en.Distinct().Count() >= 4, "çizik tepkisi az"); }
         Ok(DamageRules.Look(1) == 0 && DamageRules.Look(.8f) == 1 && DamageRules.Look(.2f) == 2 && !DamageRules.WallHit(1, 50) && DamageRules.WallHit(2, 50), "çizik"); var old = new Save { Version = 1, Language = 0 }; old.Repair(); Ok(old.Language == -1 && old.Version == 2, "dil geçişi"); old.Language = 0; old.Repair(); Ok(old.Language == 0, "Türkçe seçimi kalır");
+    }
+
+    /// Her kadının her olay için en az altı ayrı İngilizce sözü var, kadınlar birbirini yinelemiyor, aynı söz arka arkaya gelmiyor.
+    static void Voices()
+    {
+        Ok(Enum.GetValues(typeof(Talk)).Length == HostLines.Kinds, "durum sayısı"); Ok(Hostess.All.Select(h => h.Nature).Distinct().Count() == Hostess.All.Length, "kişilikler ayrı değil"); var seen = new HashSet<string>(); int lines = 0;
+        foreach (var h in Hostess.All) foreach (Talk t in Enum.GetValues(typeof(Talk)))
+        {
+            var en = h.LinesEn[(int)t]; var tr = h.Lines[(int)t]; lines += en.Length; Ok(en.Distinct().Count() >= HostLines.Least, $"{h.Id} {t}: {en.Length} söz"); Ok(tr != null && tr.All(x => x.Length > 3), h.Id + " Türkçe " + t);
+            foreach (var x in en) { Ok(x.Length > 3 && x.Length < 105 && x.All(c => c < 128), $"{h.Id} {t}: {x}"); string f = HostMind.Fill(x, "sofa", "living room", "left", "a glass of cold water", "two scratches, one bad fall and nine marks on the walls"); Ok(!f.Contains('{') && !f.Contains("  ") && !char.IsLower(f[0]) && f.Length < 150, "doldurma: " + f); if (!seen.Add(x)) Ok(false, "iki kadın aynı sözü söylüyor: " + x); }
+            var m = new HostMind(h, 5); string was = ""; var bag = new HashSet<string>(); for (int i = 0; i < 60; i++) { string x = m.Pick(t); Ok(x != was, "arka arkaya: " + x); was = x; if (i < en.Length) Ok(bag.Add(x), "torba bitmeden yinelendi: " + x); }
+        }
+        Console.WriteLine($"ev sahipleri: {lines} İngilizce söz");
+    }
+
+    /// Hafıza: ilk çizikte uyarır, ikincide hatırlatır, üçüncüde patlar; öfke yavaş geçer; pazarlık o günü yansıtır.
+    static void Moods()
+    {
+        foreach (var h in Hostess.All)
+        {
+            var sofa = ItemCatalog.Get("sofa"); var box = ItemCatalog.Get("box"); var m = new HostMind(h, 3); Ok(m.Scratched(box, 1) == Talk.Scratch, "ilk çizik"); float a = m.Anger; Ok(m.Scratched(box, 1) == Talk.Again && m.Anger > a, "ikinci çizik"); Ok(m.Scratched(box, 1) == Talk.FedUp && m.Cross, "üçüncüde sabır"); Ok(new HostMind(h, 3).Scratched(sofa, 1) == Talk.Dear && new HostMind(h, 3).Scratched(sofa, 2) == Talk.Wreck, "değerli eşya");
+            a = m.Anger; m.Tick(5); Ok(m.Anger > a * .85f, "öfke bir anda geçti"); for (int i = 0; i < 6000; i++) m.Tick(.1f); Ok(m.Anger < .15f && m.Scratches == 3, "öfke geçmedi ya da unuttu"); var v = new HostMind(h, 3); v.Scratched(box, 1); var w = new HostMind(h, 3); w.Scratched(sofa, 1); Ok(w.Anger > v.Anger, "değer fark etmiyor");
+            int clean = 0, some = 0, bad = 0; for (int seed = 0; seed < 40; seed++) { clean += new Haggle(1000, 1, new HostMind(h, seed), seed).Offer; var x = new HostMind(h, seed); x.Scratched(box, 1); var g = new Haggle(1000, .9f, x, seed); some += g.Offer; Ok(g.Line.Contains("scratch"), "pazarlık günü anlatmıyor: " + g.Line); var y = new HostMind(h, seed); for (int i = 0; i < 4; i++) y.Scratched(sofa, 1 + i % 2); y.Fell(); y.Hit(); bad += new Haggle(1000, .5f, y, seed).Offer; } Ok(clean > some && some > bad + 2000, $"{h.Id} pazarlık {clean} {some} {bad}"); if (h.Nature != Nature.Haggler) Ok(clean == 40000, "temiz günde tam ücret");
+        }
+        Ok(Hostess.All.Select(h => { var m = new HostMind(h, 1); m.Scratched(ItemCatalog.Get("tv"), 1); return Mathf.RoundToInt(m.Anger * 1000); }).Distinct().Count() >= 4, "hepsi aynı kızıyor");
+    }
+
+    /// Jestler: el hedefe varır, eklem kopmaz, hiçbir karede sıçramaz; yürürken ayaklar tek çizgiye basar.
+    static void Gestures(int who)
+    {
+        var d = HumanData.Load(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Here())!, "../../Assets/Hamal/Resources/Humans", Hostess.All[who].Id + ".bytes"))); var act = new Acting { Line = 1 }; var b = new BodyPose(d) { Act = act }; float time = 0, jump = 0; string worst = ""; var prev = new Vector3[2]; int[] w = { d.Index("wrist.L"), d.Index("wrist.R") }; var look = new Vector3(.4f, 1.5f, 3); bool first = true;
+        void Run(float sec, string name, Vector3 vel = default, float z = 0) { for (float t = 0; t < sec; t += .016f) { time += .016f; b.Step(new Vector3(0, 0, z + vel.z * t), 0, vel, 0, 0, null, look, _ => 0, time, .016f); for (int s = 0; s < 2; s++) { var q = b.P[w[s]] - new Vector3(0, 0, z + vel.z * t); float m = (q - prev[s]).magnitude / .016f; if (!first && m > jump) { jump = m; worst = name; } prev[s] = q; } first = false; for (int i = 1; i < d.Bones.Length; i++) { int u = d.Parent[i]; Ok(!float.IsNaN(b.P[i].x + b.R[i].w), "NaN " + name); if (u > 0) Ok(Mathf.Abs((b.P[i] - b.P[u]).magnitude - (d.Joint[i] - d.Joint[u]).magnitude) < .004f, $"{name} {d.Bones[i]} koptu"); } } }
+        Run(1, "başlangıç"); foreach (Gesture g in Enum.GetValues(typeof(Gesture))) for (int s = 0; s < 3; s++) { if (g == Gesture.Down) continue; var aim = g == Gesture.Hug ? new Vector3(0, 1.3f, .37f) : g == Gesture.Door ? new Vector3(.35f, 1.06f, .3f) : g == Gesture.Push ? new Vector3(0, 1, .5f) : new Vector3(.8f, 1, 1.4f); act.Aim[0] = act.Aim[1] = aim; if (s < 2) act.One(s, g); else act.Both(g); Run(.2f, g + " yarım"); act.Both(Gesture.Down); Run(.15f, g + " vazgeç"); if (s < 2) act.One(s, g); else act.Both(g); act.Hip = s - 1; Run(1.4f, g.ToString()); foreach (int k in new[] { 0, 1 }) if (act.Hand[k] == g) Ok(b.P[w[k]].y > .3f && b.P[w[k]].y < 2, $"{g} eli {b.P[w[k]]}"); }
+        act.Both(Gesture.Hip); act.Hip = 1; Run(1.5f, "bel"); foreach (int s in new[] { 0, 1 }) { var e = b.Joint(s == 0 ? "lowerarm01.L" : "lowerarm01.R"); Ok(Mathf.Abs(e.x) > Mathf.Abs(b.P[w[s]].x) + .08f, $"{Hostess.All[who].Id} dirsek açık değil {e} {b.P[w[s]]}"); } var hip = b.Joint("root"); Ok(hip.x > .02f, "ağırlık tek bacağa geçmedi " + hip.x);
+        act.Both(Gesture.Down); act.Hip = 0; Run(1, "düz"); float wide = 0; int steps = 0; int[] foot = { d.Index("foot.L"), d.Index("foot.R") }; for (float t = 0; t < 5; t += .016f) { time += .016f; b.Step(new Vector3(0, 0, t * 1.1f), 0, new Vector3(0, 0, 1.1f), 0, 0, null, look, _ => 0, time, .016f); if (t > 1 && b.Strike >= 0) { wide += Mathf.Abs(b.P[foot[0]].x - b.P[foot[1]].x); steps++; } } Ok(steps > 5 && wide / steps < .07f, $"tek çizgi: ayaklar arası {wide / steps * 100:F1} cm");
+        Ok(jump < 7, $"{Hostess.All[who].Id} el sıçradı: {jump:F1} m/s {worst}"); Console.WriteLine($"{Hostess.All[who].Id}: en hızlı el {jump:F1} m/s ({worst}), adım çizgisi {wide / steps * 100:F1} cm");
+    }
+
+    /// Bütün bir iş günü Unity'siz oynanır: hamal eşya taşır, düşürür, çizer; ev sahibi karşılar, önden gider, tepki verir, yolu kapatmaz.
+    static void Days(int part)
+    {
+        int days = 0, leads = 0, first = 0, hugs = 0, fed = 0, clean = 0, adjusted = 0, falls = 0; float blocked = 0, walked = 0, idle = 0, near = 0, inside = 0, talk = 0, total = 0, worst = 0; var poses = new Dictionary<Gesture, float>(); var said = new Dictionary<Talk, int>(); string worstAt = "";
+        for (int seed = part * 40; seed < part * 40 + 12; seed++)
+        {
+            var r = new Rng(seed + 900); var items = Enumerable.Range(0, r.Int(2, 5)).Select(_ => r.Pick(ItemCatalog.All)).ToList(); var p = BuildingPlan.Create(seed, seed % 5, r.Value, items); if (p == null) continue; days++; var who = Hostess.All[seed % 5]; var b = new HostBrain(p, who, seed, false); b.Goals.AddRange(p.Spots); string prev = "", tag = $"tohum {seed} {who.Id}"; const float dt = 1 / 30f; float time = 0; var log = new List<(float t, Talk k, string s)>(); bool greeted = false;
+            b.Speak = (x, k) => { Ok(x != prev, tag + " aynı söz arka arkaya: " + x); prev = x; Ok(!x.Contains('{'), "eksik söz " + x); log.Add((time, k, x)); said[k] = said.GetValueOrDefault(k) + 1; talk += 1.1f + x.Length * .045f; greeted |= k == Talk.Greet; Ok(greeted, tag + " selamsız konuştu: " + x); }; b.Fed = _ => fed++; HostThing push = null; b.Nudge = t => { push = t; adjusted++; };
+            var pl = new Vector3(p.SW - 1.6f, p.FloorY, p.CorrZ - 3); var was = b.Pos; bool hugged = false; float stuck = 0; var nav = new HostNav(p);
+            void Tick(Vector3 player)
+            {
+                time += dt; pl = player; b.Player = pl; b.PlayerHead = pl + Vector3.up * 1.6f; if (b.Carry != null) b.Carry.Pos = pl + Vector3.up; b.Tick(dt); if (push != null) { push.Off = Mathf.MoveTowards(push.Off, 0, dt * .2f); if (push.Off == 0) push = null; }
+                Ok(!float.IsNaN(b.Pos.x + b.Yaw + b.Look.x) && HostPath.InFlat(p, b.Pos), $"{tag} daireden çıktı {b.Pos} {b.Doing}"); float v = (b.Pos - was).magnitude / dt; Ok(v < 2.6f || !nav.Free(was), $"{tag} ışınlandı {v:F1} m/s {b.Doing}"); if (!b.Hugging) Ok(nav.Free(nav.Near(b.Pos)) && (nav.Near(b.Pos) - b.Pos).magnitude < .36f, $"{tag} duvarda {b.Pos} {b.Doing}"); was = b.Pos; if (b.Hugging && !hugged) hugs++; hugged = b.Hugging; total += dt;
+                if (b.Home) { inside += dt; float g = (b.Pos - pl).magnitude; near += g < 3.6f ? dt : 0; } foreach (int s in new[] { 0, 1 }) poses[b.Act.Hand[s]] = poses.GetValueOrDefault(b.Act.Hand[s]) + dt;
+            }
+            // Hamal yolda ev sahibine toslarsa bekler; beklediği süre ölçülür
+            void Go(List<Vector3> path, float speed) { foreach (var q in path) for (int guard = 0; (q - pl).magnitude > .06f && guard < 1500; guard++) { var d = (q - pl).normalized; var to = b.Pos - pl; to.y = 0; bool stop = to.magnitude < .52f && Vector3.Dot(to.normalized, d) > .6f && !b.Hugging; if (stop) { stuck += dt; blocked += dt; if (stuck > worst) { worst = stuck; worstAt = $"{tag} {b.Doing} {b.Pos}"; } } else stuck = 0; Tick(stop ? pl : pl + d * Mathf.Min(speed * dt, (q - pl).magnitude)); } }
+            void Stay(float sec) { for (float t = 0; t < sec; t += dt) { Tick(pl); if (b.Home) { idle += dt; if (b.Walking) walked += dt; } } }
+            var door = new Vector3(p.Ax0 + .35f, p.FloorY, p.CorrZ); int scratches = 0; for (int i = 0; i < items.Count; i++)
+            {
+                var t = new HostThing { Def = items[i], Ext = items[i].Size / 2 }; b.Things.Add(t); b.Carry = t; t.Held = true; if (r.Chance(.35f)) { t.Condition = .8f; scratches++; } bool sound = t.Condition == 1;
+                Go(new List<Vector3> { new Vector3(p.SW - 1.2f, p.FloorY, p.CorrZ), door }, .9f); if (i == 0) Stay(1.5f); var goal = p.Spots.First(s => s.Item == t.Def.Id && !b.Things.Any(o => o.Goal == s)); float side = goal.Pos.z < p.CorrZ ? 1 : -1; var front = goal.Pos + new Vector3(0, 0, side * (t.Def.Size.z / 2 + .55f)); front.y = p.FloorY; front = nav.Near(front); var path = nav.Find(pl, front); if (path == null) { b.Carry = null; b.Things.Remove(t); continue; }
+                int room = HostNav.Area(goal.Room); leads++; bool there = false; for (int k = 0; k < path.Count; k++) { Go(new List<Vector3> { path[k] }, .9f); if (!there && nav.Area(pl) == room) { there = true; if (nav.Area(b.Pos) == room) first++; } }
+                t.Held = false; b.Carry = null; if (r.Chance(.25f)) { int n0 = log.Count; t.Pos = pl + new Vector3(0, t.Ext.y, -side * .8f); b.Dropped(t); falls++; Stay(9); var after = log.Skip(n0).Select(x => x.k).ToList(); Ok(after.Count > 0 && after[0] == Talk.Fall, $"{tag} düşünce önce hamalı sormadı: {string.Join(",", after)}"); sound &= b.Mind.Scratches == 0 || t.Condition == 1; }
+                t.Goal = goal; t.Pos = goal.Pos; t.Placed = true; if (r.Chance(.4f)) t.Off = .14f; if (sound) clean++; b.Placed(t, i == items.Count - 1); Stay(15); Ok(DamageRules.Look(t.Condition) == t.Seen, $"{tag} çiziği görmedi {t.Def.Id} {b.Doing}"); Stay(r.Range(0, 25)); var back = nav.Find(pl, door); if (back != null) Go(back, 1.8f); Go(new List<Vector3> { new Vector3(p.SW - 1.2f, p.FloorY, p.CorrZ), new Vector3(p.SW - 1.6f, p.FloorY, p.CorrZ - 3) }, 1.8f); for (float w = 0; w < 14; w += dt) Tick(new Vector3(p.SW / 2, 0, -4 - p.Floor));
+            }
+            Ok(b.Mind.Scratches == scratches, $"{tag} çizik sayısı {b.Mind.Scratches}/{scratches}"); if (scratches >= 3) Ok(log.Any(x => x.k == Talk.FedUp), tag + " sabrı taşmadı"); Ok(!b.Busy, tag + " bitmiyor " + b.Doing); Ok(b.Door > .9f, "kapı"); if (part == 0 && seed == 1 || Environment.GetEnvironmentVariable("GUN") == seed.ToString()) File.WriteAllLines("/tmp/gun" + seed + ".txt", log.Select(x => $"{x.t:F1} {x.k}: {x.s}"));
+        }
+        Ok(first > leads * .8f, $"önden gitmiyor {first}/{leads}"); Ok(hugs > clean * .5f && fed > clean * .5f, $"sarılma {hugs}, ikram {fed}, temiz {clean}"); Ok(near > inside * .85f, $"hamaldan uzak {near / inside:F2}"); Ok(walked < idle * .4f, $"durmadan yürüyor {walked / idle:F2}"); Ok(worst < 2.5f, $"yolu kapattı {worst:F1} sn {worstAt}"); foreach (var g in new[] { Gesture.Hip, Gesture.Neck, Gesture.Point, Gesture.Palm, Gesture.Door, Gesture.Touch }) Ok(poses.GetValueOrDefault(g) > 1, "hiç yapmadı: " + g);
+        Console.WriteLine($"ev sahibi günü {part}: {days} gün, önden {first}/{leads}, sarılma {hugs}, ikram {fed}, temiz {clean}, düzeltme {adjusted}, düşme {falls}; yolda bekletme toplam {blocked:F1} sn, en uzun {worst:F1} sn ({worstAt}); hamal dururken yürüme %{walked / idle * 100:F0}, yakında %{near / inside * 100:F0}, konuşma %{talk / total * 100:F0}; {string.Join(" ", said.OrderByDescending(x => x.Value).Select(x => x.Key + ":" + x.Value))}");
     }
 
     /// Yan kamera: açık yerde yandan bakar, duvar varsa boş yöne geçer, asla duvarın içine girmez.
@@ -549,6 +617,14 @@ static class Tests
             var it = ItemCatalog.Get(id); var l = GripTable.Loaded.Shoulders(id).Where(k => k.Side == (n < 3 ? 1 : 0)).ToList(); if (l.Count == 0) continue; var o = l[Math.Min(l.Count - 1, n < 3 ? n : 0)]; var q = GripTable.Pose(o.Pose); var hh = new HandHold[2]; hh[o.Side] = o.H.Turn(q, o.At);
             Human($"tasi-omuz{n}-{id}", "usta", h => { h.Free[1 - o.Side] = true; h.Peek = new Vector2((o.Side == 1 ? -1 : 1) * Balance.Side(it.Mass), 0); return Run(h, n == 1 ? new Vector3(0, 0, 1.1f) : default, hh, .3f, 70, new Vector3(0, 1.5f, 6)); }); carry += $",\"omuz{n}-{id}\":[{o.At.y},{o.At.z},{q.x},{q.y},{q.z},{q.w},\"{id}\",{o.At.x}]";
         }
+        // Ev sahibinin duruşları (jest-*) ve tek çizgi yürüyüşü (cizgi*)
+        BodyPose Play(BodyPose h, Action<Acting> set, Vector3 vel = default, int steps = 90, Vector3? look = null, Vector3 at = default, float yaw = 0) { h.Act = new Acting { Line = 1 }; set(h.Act); for (int i = 0; i < steps; i++) h.Step(at + vel * ((i - steps) * .016f), yaw, vel, 0, 0, null, look ?? new Vector3(.3f, 1.5f, 4), _ => 0, i * .016f, .016f); return h; }
+        void Pose(string label, string who, Action<Acting> set) => Human("jest-" + label, who, h => Play(h, set)); var aim = new Vector3(.75f, .9f, 1.6f); void Aim(Acting q, Vector3 v) { q.Aim[0] = q.Aim[1] = v; }
+        Pose("bel2", "elif", q => q.Both(Gesture.Hip)); Pose("bel1", "elif", q => { q.One(0, Gesture.Hip); q.Hip = -1; }); Pose("duz", "elif", q => { }); Pose("agirlik", "elif", q => { q.Hip = 1; q.Tilt = 5; }); Pose("boyun", "elif", q => { q.One(1, Gesture.Neck); q.Hip = -1; }); Pose("onde", "elif", q => q.Both(Gesture.Clasp));
+        Pose("goster", "nermin", q => { q.One(1, Gesture.Point, Gesture.Hip); Aim(q, aim); }); Pose("buyur", "nermin", q => { q.One(1, Gesture.Palm); Aim(q, aim); }); Pose("agiz", "nermin", q => q.One(1, Gesture.Mouth)); Pose("gergin", "nermin", q => q.Both(Gesture.Chest)); Pose("kalp", "nermin", q => q.One(1, Gesture.Heart)); Pose("nebu", "nermin", q => q.Both(Gesture.Shrug));
+        Pose("egil", "ayla", q => { q.One(1, Gesture.Touch, Gesture.Knee); q.Bow = 40; q.Knee = .16f; Aim(q, new Vector3(.15f, .5f, .75f)); }); Pose("bardak", "ayla", q => { q.One(1, Gesture.Offer); Aim(q, new Vector3(0, 1.1f, 1)); }); Pose("tabak", "ayla", q => { q.One(1, Gesture.Plate); Aim(q, new Vector3(0, 1.1f, 1)); }); Pose("salla", "ayla", q => q.One(1, Gesture.Wave)); Pose("it", "ayla", q => { q.Both(Gesture.Push); Aim(q, new Vector3(0, 1, .6f)); }); Pose("ic", "ayla", q => { q.Slouch = 1; q.Nod = 9; });
+        foreach (var w in new[] { "elif", "pelin", "ayla", "nermin", "muzeyyen" }) { Human("sar-" + w, w, h => Play(h, q => { q.Both(Gesture.Hug); Aim(q, new Vector3(0, 1.3f, .37f)); q.Tilt = 14; }, look: new Vector3(0, 1.5f, .4f))); Human("sar-" + w, "usta", h => { for (int i = 0; i < 40; i++) h.Step(new Vector3(0, 0, .37f), 180, default, 0, 0, null, new Vector3(0, 1.5f, -3), _ => 0, i * .016f, .016f); return h; }); Pose("bel-" + w, w, q => { q.Both(Gesture.Hip); q.Hip = 1; }); Pose("boyun-" + w, w, q => { q.One(1, Gesture.Neck, Gesture.Hip); q.Hip = -1; }); }
+        foreach (int k in Enumerable.Range(0, 6)) Human("cizgi" + k, "elif", h => Play(h, q => { }, new Vector3(0, 0, 1.15f), 120 + k * 9));
         string tut = Environment.GetEnvironmentVariable("TUT") ?? ""; if (tut != "") foreach (var it in ItemCatalog.All) { int k = int.Parse(tut); Held($"t{k}-{it.Id}", it, k == 0 ? -1 : k, 0); }
         string spots = string.Join(",", p.Spots.Concat(p.TruckSpots).Select(s => $"[\"{s.Item}\",{s.Pos.x},{s.Pos.y},{s.Pos.z},{s.Yaw}]"));
         File.WriteAllText(Path.Combine(dir, "meshes.json"), $"{{\"SW\":{p.SW},\"S0\":{p.S0},\"D\":{p.D},\"Y\":{p.FloorY},\"Ax0\":{p.Ax0},\"Ax1\":{p.Ax1},\"MidX\":{p.MidX},\"CorrZ\":{p.CorrZ},\"BackZ\":{p.BackZ},\"posts\":[{string.Join(",", p.LampPosts.Select(q => $"[{q.x},{q.y},{q.z}]"))}],\"lamps\":[{string.Join(",", p.Lamps.Select(q => $"[{q.Pos.x},{q.Pos.y},{q.Pos.z}]"))}],\"spots\":[{spots}],\"women\":[{string.Join(",", women.Select(n => $"\"{n}\""))}],\"carry\":{{{carry}}},\"models\":[{string.Join(",", mod)}],\"decor\":[{decor}],\"humans\":[{string.Join(",", hum)}],\"meshes\":[{string.Join(",", js)}]}}");
